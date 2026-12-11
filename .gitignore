@@ -1,0 +1,23 @@
+# Environment & Secrets
+.env
+*.env
+!.env.example
+
+# Go / Backend
+backend/bin/
+backend/*.exe
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Node / Vue Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.local
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
