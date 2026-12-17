@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  button,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+}

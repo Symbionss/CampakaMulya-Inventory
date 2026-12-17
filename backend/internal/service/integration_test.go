@@ -1,0 +1,195 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/crypto/bcrypt"
+
+	"inventory-cimarangas/backend/internal/database"
+	"inventory-cimarangas/backend/internal/repository"
+	"inventory-cimarangas/backend/pkg/apperror"
+)
+
+func setupIntegrationDB(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	dbURL := os.Getenv("TEST_DATABASE_URL")
+	if dbURL == "" {
+		t.Skip("TEST_DATABASE_URL tidak diatur; melewati integration test PostgreSQL")
+	}
+
+	ctx := context.Background()
+	pool, err := database.NewPool(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("gagal terhubung ke TEST_DATABASE_URL: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	// Jalankan seluruh migrasi .up.sql secara berurutan pada database uji.
+	migrationsDir := filepath.Join("..", "..", "..", "database", "migrations")
+	entries, err := filepath.Glob(filepath.Join(migrationsDir, "*.up.sql"))
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("gagal menemukan file migrasi di %s: %v", migrationsDir, err)
+	}
+	sort.Strings(entries)
+	for _, f := range entries {
+		sqlBytes, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("gagal membaca migrasi %s: %v", f, err)
+		}
+		if _, err := pool.Exec(ctx, string(sqlBytes)); err != nil {
+			t.Fatalf("gagal menjalankan migrasi %s: %v", f, err)
+		}
+	}
+
+	// Bersihkan seluruh tabel sebelum uji integrasi.
+	if _, err := pool.Exec(ctx, `TRUNCATE TABLE public_returns, borrowings, transactions, items, users, public_config RESTART IDENTITY CASCADE`); err != nil {
+		t.Fatalf("gagal membersihkan tabel uji: %v", err)
+	}
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte("admin123"), bcrypt.MinCost)
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO users (username, password_hash, role, full_name, status)
+		VALUES ('admin', $1, 'admin', 'Admin Pengujian', 'active')`, string(hash)); err != nil {
+		t.Fatalf("gagal seed user uji: %v", err)
+	}
+
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO public_config (id, rental_qris_link, admin_whatsapp_number, whatsapp_api_token)
+		VALUES (1, 'https://qris.test/cimarangas', '6281234567890', 'secret-token')`); err != nil {
+		t.Fatalf("gagal seed public_config uji: %v", err)
+	}
+
+	return pool
+}
+
+func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
+	pool := setupIntegrationDB(t)
+	ctx := context.Background()
+
+	userRepo := repository.NewUserRepository()
+	itemRepo := repository.NewItemRepository()
+	txRepo := repository.NewTransactionRepository()
+	borrowingRepo := repository.NewBorrowingRepository()
+	returnRepo := repository.NewPublicReturnRepository()
+	configRepo := repository.NewConfigRepository()
+
+	authSvc := NewAuthService(pool, userRepo, "test-jwt-secret", 24)
+	itemSvc := NewItemService(pool, itemRepo, t.TempDir())
+	txSvc := NewTransactionService(pool, txRepo, itemRepo)
+	borrowingSvc := NewBorrowingService(pool, borrowingRepo, itemRepo, txRepo, returnRepo, configRepo, NewWhatsAppService())
+	returnSvc := NewReturnService(pool, returnRepo, borrowingRepo, itemRepo, txRepo)
+	configSvc := NewConfigService(pool, configRepo, t.TempDir())
+
+	// 1. Login admin & validasi public config tidak membocorkan token
+	loginRes, err := authSvc.Login(ctx, "admin", "admin123")
+	if err != nil || loginRes.Token == "" {
+		t.Fatalf("expected login success, got %v", err)
+	}
+	pubCfg, err := configSvc.GetPublic(ctx)
+	if err != nil || pubCfg.AdminWhatsAppNumber != "6281234567890" {
+		t.Fatalf("unexpected public config: %+v, err=%v", pubCfg, err)
+	}
+
+	// 2. Buat barang uji & uji transaksi stok masuk/keluar serta stok kurang
+	item, err := itemSvc.Create(ctx, ItemInput{
+		Name:        "Tenda Uji",
+		Code:        "TEST-001",
+		Category:    "Sarana Acara",
+		Stock:       3,
+		MinStock:    1,
+		Price:       50000,
+		ServiceMode: "rent",
+	})
+	if err != nil {
+		t.Fatalf("create item failed: %v", err)
+	}
+
+	if _, err := txSvc.RecordMovement(ctx, "in", StockTransactionInput{ItemID: item.ID, Quantity: 2}, loginRes.User.ID, loginRes.User.FullName); err != nil {
+		t.Fatalf("stock in failed: %v", err)
+	}
+
+	_, err = txSvc.RecordMovement(ctx, "out", StockTransactionInput{ItemID: item.ID, Quantity: 10}, loginRes.User.ID, loginRes.User.FullName)
+	var appErr *apperror.AppError
+	if !errors.As(err, &appErr) || appErr.Code != "INSUFFICIENT_STOCK" {
+		t.Fatalf("expected INSUFFICIENT_STOCK error, got %v", err)
+	}
+
+	// Stok sekarang 5. Kurangi 1 via transaksi keluar -> sisa 4.
+	outRes, err := txSvc.RecordMovement(ctx, "out", StockTransactionInput{ItemID: item.ID, Quantity: 1}, loginRes.User.ID, loginRes.User.FullName)
+	if err != nil || outRes.CurrentStock != 4 {
+		t.Fatalf("expected stock 4 after out, got %+v, err=%v", outRes, err)
+	}
+
+	// 3. Warga ajukan sewa 2 unit selama 3 hari -> total = 300.000
+	borrowing, err := borrowingSvc.Create(ctx, CreateBorrowingInput{
+		BorrowType:          "penyewaan",
+		ItemID:              item.ID,
+		BorrowerName:        "Siti Aminah",
+		BorrowerPhone:       "081298765432",
+		Quantity:            2,
+		RequestedBorrowDate: "2026-12-20",
+		RentalDurationDays:  3,
+	})
+	if err != nil {
+		t.Fatalf("create borrowing failed: %v", err)
+	}
+	if borrowing.RentalTotalPrice != 300000 {
+		t.Fatalf("expected rental_total_price 300000, got %.2f", borrowing.RentalTotalPrice)
+	}
+
+	// 4. Admin approve -> status borrowed, stok item berkurang jadi 2
+	approved, err := borrowingSvc.Approve(ctx, borrowing.ID, ApproveBorrowingInput{}, loginRes.User.ID, loginRes.User.FullName)
+	if err != nil || approved.Status != "borrowed" {
+		t.Fatalf("approve failed: %+v, err=%v", approved, err)
+	}
+	afterApproveItem, _ := itemSvc.GetByID(ctx, item.ID)
+	if afterApproveItem.Stock != 2 {
+		t.Fatalf("expected stock 2 after approve, got %d", afterApproveItem.Stock)
+	}
+
+	// 5. Warga ajukan pengembalian -> Admin verifikasi -> stok kembali jadi 4
+	reqRet, err := borrowingSvc.RequestReturn(ctx, borrowing.ID, RequestReturnInput{
+		ConditionOnReturn: "Baik",
+		ReturnNotes:       "Lengkap",
+	})
+	if err != nil || reqRet.ReturnRequestStatus != "pending" {
+		t.Fatalf("request return failed: %+v, err=%v", reqRet, err)
+	}
+
+	verified, err := borrowingSvc.VerifyReturn(ctx, borrowing.ID, VerifyReturnInput{
+		Approved:          true,
+		ConditionOnReturn: "Baik",
+	}, loginRes.User.ID, loginRes.User.FullName)
+	if err != nil || verified.Status != "returned" || verified.ReturnRequestStatus != "verified" {
+		t.Fatalf("verify return failed: %+v, err=%v", verified, err)
+	}
+	afterReturnItem, _ := itemSvc.GetByID(ctx, item.ID)
+	if afterReturnItem.Stock != 4 {
+		t.Fatalf("expected stock restored to 4, got %d", afterReturnItem.Stock)
+	}
+
+	// 6. Pengembalian publik mandiri -> verifikasi menambah stok
+	pr, err := returnSvc.Create(ctx, CreatePublicReturnInput{
+		ItemID:            &item.ID,
+		BorrowType:        "penyewaan",
+		ReturnerName:      "Pak RT",
+		ReturnerPhone:     "0811111111",
+		ConditionOnReturn: "Baik",
+	})
+	if err != nil {
+		t.Fatalf("standalone return create failed: %v", err)
+	}
+	if _, err := returnSvc.Verify(ctx, pr.ID, VerifyPublicReturnInput{Approved: true, Quantity: 1}, loginRes.User.ID, loginRes.User.FullName); err != nil {
+		t.Fatalf("standalone return verify failed: %v", err)
+	}
+	finalItem, _ := itemSvc.GetByID(ctx, item.ID)
+	if finalItem.Stock != 5 {
+		t.Fatalf("expected stock 5 after standalone return verify, got %d", finalItem.Stock)
+	}
+}

@@ -1,0 +1,167 @@
+<script setup>
+import { onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import {
+  Package,
+  Boxes,
+  Clock,
+  ClipboardCheck,
+  RotateCcw,
+  Wallet,
+  AlertTriangle,
+  ArrowRight,
+} from 'lucide-vue-next'
+import api from '@/services/api'
+import { useToastStore } from '@/stores/toast'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import { formatCurrency } from '@/utils/format'
+
+const toast = useToastStore()
+const loading = ref(true)
+const summary = ref({
+  total_items: 0,
+  total_stock_units: 0,
+  low_stock_count: 0,
+  pending_borrowings: 0,
+  active_borrowings: 0,
+  pending_returns: 0,
+  verified_rental_total: 0,
+  low_stock_items: [],
+})
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    const { data } = await api.get('/dashboard/summary')
+    summary.value = data.data
+  } catch (err) {
+    toast.error(err.friendlyMessage || 'Gagal memuat ringkasan dashboard.')
+  } finally {
+    loading.value = false
+  }
+})
+</script>
+
+<template>
+  <div class="space-y-6">
+    <!-- Metrik Utama -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium text-slate-500">Total Jenis Barang</span>
+          <Package class="h-5 w-5 text-emerald-600" />
+        </div>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.total_items }}</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium text-slate-500">Total Unit Tersedia</span>
+          <Boxes class="h-5 w-5 text-sky-600" />
+        </div>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.total_stock_units }} unit</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium text-slate-500">Menunggu Persetujuan</span>
+          <Clock class="h-5 w-5 text-amber-500" />
+        </div>
+        <p class="mt-2 text-2xl font-bold text-amber-700">{{ summary.pending_borrowings }} pengajuan</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium text-slate-500">Sedang Dipinjam / Disewa</span>
+          <ClipboardCheck class="h-5 w-5 text-sky-600" />
+        </div>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.active_borrowings }} transaksi</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium text-slate-500">Pengembalian Menunggu Cek</span>
+          <RotateCcw class="h-5 w-5 text-amber-600" />
+        </div>
+        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.pending_returns }} pengajuan</p>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-medium text-slate-500">Total Pendapatan Sewa</span>
+          <Wallet class="h-5 w-5 text-emerald-600" />
+        </div>
+        <p class="mt-2 text-2xl font-bold text-emerald-700">{{ formatCurrency(summary.verified_rental_total) }}</p>
+      </div>
+    </div>
+
+    <!-- Pintasan & Peringatan Stok Menipis -->
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <AlertTriangle class="h-5 w-5 text-red-500" />
+            <h2 class="text-base font-bold text-slate-900">Barang Stok Menipis</h2>
+          </div>
+          <StatusBadge :variant="summary.low_stock_count > 0 ? 'danger' : 'success'">
+            {{ summary.low_stock_count }} barang
+          </StatusBadge>
+        </div>
+
+        <div v-if="loading" class="mt-4 h-24 animate-pulse rounded-xl bg-slate-100" />
+        <p v-else-if="summary.low_stock_items.length === 0" class="mt-4 text-sm text-slate-500">
+          Semua stok barang berada di atas batas minimum.
+        </p>
+        <ul v-else class="mt-4 divide-y divide-slate-100">
+          <li
+            v-for="item in summary.low_stock_items"
+            :key="item.id"
+            class="flex items-center justify-between py-2.5 text-sm"
+          >
+            <div>
+              <p class="font-semibold text-slate-900">{{ item.name }}</p>
+              <p class="text-xs text-slate-500">Kode: {{ item.code }} • Batas min: {{ item.min_stock }}</p>
+            </div>
+            <StatusBadge variant="danger">Sisa {{ item.stock }}</StatusBadge>
+          </li>
+        </ul>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900">Aksi Cepat Petugas</h2>
+        <p class="mt-1 text-xs text-slate-500">Pilih tugas yang paling sering dilakukan.</p>
+
+        <div class="mt-4 space-y-2.5">
+          <RouterLink
+            to="/admin/borrowings"
+            class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <span>Proses Pengajuan Pinjam &amp; Pengembalian</span>
+            <ArrowRight class="h-4 w-4 text-slate-400" />
+          </RouterLink>
+          <RouterLink
+            to="/admin/items"
+            class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <span>Tambah atau Ubah Data Barang</span>
+            <ArrowRight class="h-4 w-4 text-slate-400" />
+          </RouterLink>
+          <RouterLink
+            to="/admin/stock-in"
+            class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <span>Catat Penambahan Stok (Barang Masuk)</span>
+            <ArrowRight class="h-4 w-4 text-slate-400" />
+          </RouterLink>
+          <RouterLink
+            to="/admin/reports"
+            class="flex items-center justify-between rounded-xl border border-slate-200 p-3.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <span>Cetak Laporan Inventaris (PDF / CSV)</span>
+            <ArrowRight class="h-4 w-4 text-slate-400" />
+          </RouterLink>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
