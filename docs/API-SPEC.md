@@ -153,7 +153,12 @@ Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend 
 ### 2.4 Tracking Peminjaman & Penyewaan Publik
 `GET /api/borrowings`
 
-**Query Parameters (Opsional)**:
+**Akses publik (tanpa JWT Admin)** wajib menyertakan `phone`:
+- `phone` (string): Nomor HP/WhatsApp pemohon, minimal 9 digit. Format `0812…`, `62812…`, dan `+62 812-…` dianggap sama. Hanya pengajuan milik nomor ini yang dikembalikan. Tanpa `phone`, server membalas `400 Validation`.
+
+Admin (dengan JWT) boleh mengosongkan `phone` untuk melihat semua pengajuan, atau mengisinya sebagai filter.
+
+**Query Parameters lain (Opsional)**:
 - `search` (string): Cari nama peminjam, nama barang, atau nomor HP
 - `status` (`pending` | `approved` | `borrowed` | `returned` | `rejected` | `cancelled`)
 - `borrow_type` (`peminjaman` | `penyewaan`)
@@ -210,7 +215,7 @@ Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend 
   }
 }
 ```
-> Untuk akses tanpa JWT Admin, field internal seperti `whatsapp_response` tidak disertakan dalam respons.
+> Contoh di atas adalah respons untuk Admin. Untuk akses publik, data pribadi disamarkan atau dikosongkan: `borrower_phone` disamarkan (mis. `"0812*****789"`), sedangkan `borrower_address`, `notes`, `return_notes` menjadi `""`, dan `payment_proof_url`, `payment_proof_name`, `return_photo_url`, `return_verified_by`, `whatsapp_response` menjadi `null`/tidak disertakan.
 
 ---
 
@@ -250,6 +255,7 @@ Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend 
 
 | Field | Tipe | Wajib | Keterangan |
 |---|---|---|---|
+| `borrower_phone` | string | Ya | Nomor HP pemohon; harus sama dengan nomor saat pengajuan, jika tidak server membalas `404` |
 | `condition_on_return` | string | Ya | Contoh: `'Baik'`, `'Rusak Ringan'`, `'Rusak Berat'` |
 | `return_notes` | string | Tidak | Catatan kondisi barang saat dikembalikan |
 | `return_photo` | file | Tidak | Foto kondisi barang (JPG/PNG/WEBP) |
