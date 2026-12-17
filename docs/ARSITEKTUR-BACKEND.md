@@ -1,4 +1,4 @@
-# Arsitektur Backend Go — Inventaris Desa Cimarangas (V2)
+# Arsitektur Backend Go — Inventaris Desa Campaka Mulya (V2)
 
 Dokumen ini menjelaskan struktur modul, alur ketergantungan (*dependency flow*), penanganan transaksi database, dan aturan keamanan untuk layanan backend Golang.
 

@@ -6,7 +6,7 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('cimarangas_token')
+  const token = localStorage.getItem('campakamulya_token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -18,8 +18,8 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     if (status === 401) {
-      localStorage.removeItem('cimarangas_token')
-      localStorage.removeItem('cimarangas_user')
+      localStorage.removeItem('campakamulya_token')
+      localStorage.removeItem('campakamulya_user')
     }
 
     const friendlyMessage =

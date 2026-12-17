@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Lock } from 'lucide-vue-next'
+import { ArrowLeft, Leaf, MapPin } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -39,52 +39,72 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
-    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-      <RouterLink
-        to="/"
-        class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800"
-      >
-        <ArrowLeft class="h-4 w-4" />
-        <span>Kembali ke Portal Warga</span>
-      </RouterLink>
-
-      <div class="mt-6 flex items-center gap-3">
-        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white">
-          <Lock class="h-5 w-5" />
-        </div>
-        <div>
-          <h1 class="text-lg font-semibold text-slate-900">Login Admin Desa</h1>
-          <p class="text-xs text-slate-500">Masuk untuk mengelola barang &amp; peminjaman warga</p>
+  <div class="flex min-h-screen">
+    <!-- Panel foto desa -->
+    <div class="relative hidden w-1/2 p-4 lg:block">
+      <div class="relative h-full overflow-hidden rounded-[2rem] shadow-soft">
+        <img
+          src="/images/bukit-desa.jpg"
+          alt="Panorama perbukitan di Kabupaten Bandung"
+          class="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-emerald-950/70 to-transparent" />
+        <div class="absolute inset-x-0 bottom-0 p-10">
+          <h2 class="font-display text-4xl font-bold text-white drop-shadow">Desa Campaka Mulya</h2>
+          <p class="mt-1 flex items-center gap-1.5 text-sm font-medium text-white/90">
+            <MapPin class="h-4 w-4" /> Kabupaten Bandung
+          </p>
         </div>
       </div>
+    </div>
 
-      <form class="mt-6 space-y-4" @submit.prevent="handleSubmit">
-        <BaseInput
-          id="username"
-          v-model="username"
-          label="Username"
-          required
-          placeholder="Contoh: admin"
-        />
+    <!-- Form login -->
+    <div class="flex w-full items-center justify-center px-5 py-10 lg:w-1/2">
+      <div class="w-full max-w-md">
+        <RouterLink
+          to="/"
+          class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-emerald-800"
+        >
+          <ArrowLeft class="h-4 w-4" />
+          <span>Kembali ke Portal Warga</span>
+        </RouterLink>
 
-        <BaseInput
-          id="password"
-          v-model="password"
-          type="password"
-          label="Password"
-          required
-          placeholder="Masukkan password akun"
-        />
+        <div class="mt-8 rounded-3xl bg-white p-7 shadow-soft sm:p-9">
+          <div class="flex items-center gap-3">
+            <div class="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-700 text-white">
+              <Leaf class="h-5 w-5" />
+            </div>
+            <h1 class="font-display text-2xl font-bold text-emerald-950">Login Admin</h1>
+          </div>
 
-        <p v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          {{ errorMessage }}
-        </p>
+          <form class="mt-7 space-y-4" @submit.prevent="handleSubmit">
+            <BaseInput
+              id="username"
+              v-model="username"
+              label="Username"
+              required
+              placeholder="Contoh: admin"
+            />
 
-        <BaseButton type="submit" block :loading="loading">
-          {{ loading ? 'Memproses...' : 'Masuk ke Panel Admin' }}
-        </BaseButton>
-      </form>
+            <BaseInput
+              id="password"
+              v-model="password"
+              type="password"
+              label="Password"
+              required
+              placeholder="Masukkan password akun"
+            />
+
+            <p v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+              {{ errorMessage }}
+            </p>
+
+            <BaseButton type="submit" block :loading="loading">
+              {{ loading ? 'Memproses...' : 'Masuk ke Panel Admin' }}
+            </BaseButton>
+          </form>
+        </div>
+      </div>
     </div>
   </div>
 </template>

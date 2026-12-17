@@ -1,17 +1,17 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: cimarangas-postgres
+    container_name: campakamulya-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-inventory_cimarangas_v2}
+      POSTGRES_DB: ${POSTGRES_DB:-inventory_campakamulya_v2}
       TZ: Asia/Jakarta
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-inventory_cimarangas_v2}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-inventory_campakamulya_v2}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,14 +22,14 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: cimarangas-backend
+    container_name: campakamulya-backend
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       PORT: 8080
-      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-inventory_cimarangas_v2}?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-inventory_campakamulya_v2}?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:-ganti_dengan_secret_yang_aman}
       JWT_EXPIRY_HOURS: ${JWT_EXPIRY_HOURS:-24}
       UPLOAD_DIR: /app/uploads
@@ -48,7 +48,7 @@ services:
       dockerfile: frontend/Dockerfile
       args:
         VITE_API_BASE_URL: /api
-    container_name: cimarangas-frontend
+    container_name: campakamulya-frontend
     restart: unless-stopped
     depends_on:
       - backend

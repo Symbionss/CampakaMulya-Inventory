@@ -1,5 +1,5 @@
 -- 001_initial_seed.sql
--- Seeder awal (idempoten): akun admin default, konfigurasi publik awal, dan data barang awal Desa Cimarangas.
+-- Seeder awal (idempoten): akun admin default, konfigurasi publik awal, dan data barang awal Desa Campaka Mulya.
 -- Catatan akun default (development):
 --   username : admin
 --   password : admin123  (hash bcrypt cost 10: golang.org/x/crypto/bcrypt)
@@ -13,8 +13,8 @@ VALUES (
     'admin',
     '$2a$10$O3oK5GHhmbNirDIDQMt1GeVH9jGdHfmWMhNcuyubE6Oqo.3ZwzY1C',
     'admin',
-    'Administrator Desa Cimarangas',
-    'admin@cimarangas.desa.id',
+    'Administrator Desa Campaka Mulya',
+    'admin@campakamulya.desa.id',
     'active',
     CURRENT_DATE
 )
@@ -37,11 +37,11 @@ VALUES (
     '6281234567890',
     '',
     '',
-    'Halo Admin Desa Cimarangas, ada pengajuan {borrow_type} baru dari {borrower_name} ({borrower_phone}) untuk barang "{item_name}" sebanyak {quantity} unit. Status: {status}.'
+    'Halo Admin Desa Campaka Mulya, ada pengajuan {borrow_type} baru dari {borrower_name} ({borrower_phone}) untuk barang "{item_name}" sebanyak {quantity} unit. Status: {status}.'
 )
 ON CONFLICT (id) DO NOTHING;
 
--- 3. Data barang awal inventaris Desa Cimarangas
+-- 3. Data barang awal inventaris Desa Campaka Mulya
 INSERT INTO items (name, code, category, stock, min_stock, condition, location, price, image_url, service_mode)
 VALUES
     ('Tenda Acara Desa (4x6m)', 'INV-CMG-001', 'Sarana Acara', 4, 1, 'Baik', 'Gudang Balai Desa', 75000.00, NULL, 'rent'),
@@ -64,7 +64,7 @@ SELECT
     NOW(),
     u.id,
     u.full_name,
-    'Stok awal inventaris Desa Cimarangas (seeder)',
+    'Stok awal inventaris Desa Campaka Mulya (seeder)',
     0.00
 FROM items i
 CROSS JOIN LATERAL (

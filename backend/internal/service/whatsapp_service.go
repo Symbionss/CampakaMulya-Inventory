@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"inventory-cimarangas/backend/internal/models"
+	"inventory-campakamulya/backend/internal/models"
 )
 
-const defaultWATemplate = "Halo Admin Desa Cimarangas, ada pengajuan {borrow_type} baru dari {borrower_name} ({borrower_phone}) untuk barang \"{item_name}\" sebanyak {quantity} unit. Status: {status}."
+const defaultWATemplate = "Halo Admin Desa Campaka Mulya, ada pengajuan {borrow_type} baru dari {borrower_name} ({borrower_phone}) untuk barang \"{item_name}\" sebanyak {quantity} unit. Status: {status}."
 
 type WhatsAppService struct {
 	client *http.Client

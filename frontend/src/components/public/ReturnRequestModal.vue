@@ -17,6 +17,11 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  // Nomor HP pemohon (dari Cek Status) sebagai bukti kepemilikan pengajuan.
+  verifyPhone: {
+    type: String,
+    default: '',
+  },
 })
 
 const emit = defineEmits(['close', 'submitted'])
@@ -47,7 +52,7 @@ watch(
       item_id: props.items[0] ? String(props.items[0].id) : '',
       borrow_type: props.borrowing?.borrow_type || 'peminjaman',
       returner_name: props.borrowing?.borrower_name || '',
-      returner_phone: props.borrowing?.borrower_phone || '',
+      returner_phone: props.borrowing ? props.verifyPhone : '',
       condition_on_return: 'Baik',
       return_notes: '',
     }
@@ -83,6 +88,7 @@ async function handleSubmit() {
     }
 
     if (isLinkedBorrowing.value) {
+      fd.append('borrower_phone', props.verifyPhone)
       await api.post(`/borrowings/${props.borrowing.id}/request-return`, fd)
     } else {
       fd.append('item_id', form.value.item_id)

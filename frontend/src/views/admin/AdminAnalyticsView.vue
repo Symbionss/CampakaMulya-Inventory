@@ -39,6 +39,13 @@ const maxCategoryStock = computed(() => {
   }
   return max
 })
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+function monthLabel(value) {
+  const [y, m] = String(value || '').split('-')
+  if (!y || !m) return value
+  return `${MONTHS[Number(m) - 1]} ${y.slice(2)}`
+}
 </script>
 
 <template>
@@ -53,38 +60,38 @@ const maxCategoryStock = computed(() => {
             <h2 class="text-base font-bold text-slate-900">Grafik Aktivitas 6 Bulan Terakhir</h2>
             <p class="text-xs text-slate-500">Perbandingan barang masuk, barang keluar, dan pengajuan warga.</p>
           </div>
-          <div class="flex items-center gap-4 text-xs font-medium">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
             <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-emerald-500" /> Barang Masuk</span>
             <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-amber-500" /> Barang Keluar</span>
             <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-sky-500" /> Pengajuan</span>
           </div>
         </div>
 
-        <div class="mt-6 grid grid-cols-6 items-end gap-3 sm:gap-5">
+        <div class="mt-6 grid grid-cols-6 items-end gap-1.5 sm:gap-5">
           <div
             v-for="m in summary.monthly_stats"
             :key="m.month"
             class="flex flex-col items-center gap-2"
           >
-            <div class="flex h-44 w-full items-end justify-center gap-1.5 rounded-xl bg-slate-50 px-2 pt-4">
+            <div class="flex h-44 w-full items-end justify-center gap-0.5 rounded-xl bg-slate-50 px-1 pt-4 sm:gap-1.5 sm:px-2">
               <div
-                class="w-3 rounded-t bg-emerald-500 transition-all sm:w-4"
+                class="w-2 rounded-t bg-emerald-500 transition-all sm:w-4"
                 :style="{ height: `${Math.max(4, (m.stock_in / maxBarValue) * 100)}%` }"
                 :title="`Masuk: ${m.stock_in}`"
               />
               <div
-                class="w-3 rounded-t bg-amber-500 transition-all sm:w-4"
+                class="w-2 rounded-t bg-amber-500 transition-all sm:w-4"
                 :style="{ height: `${Math.max(4, (m.stock_out / maxBarValue) * 100)}%` }"
                 :title="`Keluar: ${m.stock_out}`"
               />
               <div
-                class="w-3 rounded-t bg-sky-500 transition-all sm:w-4"
+                class="w-2 rounded-t bg-sky-500 transition-all sm:w-4"
                 :style="{ height: `${Math.max(4, (m.borrowings / maxBarValue) * 100)}%` }"
                 :title="`Pengajuan: ${m.borrowings}`"
               />
             </div>
-            <span class="text-xs font-semibold text-slate-700">{{ m.month }}</span>
-            <span class="text-[11px] text-emerald-700">{{ formatCurrency(m.rental_income) }}</span>
+            <span class="text-xs font-semibold text-slate-700">{{ monthLabel(m.month) }}</span>
+            <span class="hidden text-[11px] text-emerald-700 sm:block">{{ formatCurrency(m.rental_income) }}</span>
           </div>
         </div>
       </div>

@@ -28,7 +28,7 @@ func signTestToken(t *testing.T, secret string, userID int64, exp time.Time) str
 }
 
 func TestJWTAuthMiddleware(t *testing.T) {
-	secret := "test-secret-cimarangas"
+	secret := "test-secret-campakamulya"
 	protected := JWTAuth(secret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		claims, ok := GetAuthClaims(r.Context())
 		if !ok || claims.UserID != 7 {
@@ -81,7 +81,7 @@ func TestJWTAuthMiddleware(t *testing.T) {
 }
 
 func TestOptionalJWTAuthMiddleware(t *testing.T) {
-	secret := "test-secret-cimarangas"
+	secret := "test-secret-campakamulya"
 	handler := OptionalJWTAuth(secret)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, ok := GetAuthClaims(r.Context())
 		if ok {

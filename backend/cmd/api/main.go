@@ -10,12 +10,12 @@ import (
 	"syscall"
 	"time"
 
-	"inventory-cimarangas/backend/internal/config"
-	"inventory-cimarangas/backend/internal/database"
-	"inventory-cimarangas/backend/internal/handler"
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/internal/router"
-	"inventory-cimarangas/backend/internal/service"
+	"inventory-campakamulya/backend/internal/config"
+	"inventory-campakamulya/backend/internal/database"
+	"inventory-campakamulya/backend/internal/handler"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/internal/router"
+	"inventory-campakamulya/backend/internal/service"
 )
 
 func main() {
@@ -79,7 +79,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("Server Inventaris Desa Cimarangas berjalan di http://localhost:%s", cfg.Port)
+		log.Printf("Server Inventaris Desa Campaka Mulya berjalan di http://localhost:%s", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}

@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/internal/service"
-	"inventory-cimarangas/backend/pkg/apperror"
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/internal/service"
+	"inventory-campakamulya/backend/pkg/apperror"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 type ItemHandler struct {

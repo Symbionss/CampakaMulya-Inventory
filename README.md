@@ -1,6 +1,6 @@
-# Inventory Barang Desa Cimarangas (V2 — Go + Vue + PostgreSQL)
+# Inventory Barang Desa Campaka Mulya (V2 — Go + Vue + PostgreSQL)
 
-Rancang bangun ulang sistem informasi inventaris, peminjaman, penyewaan, dan pengembalian barang Desa Cimarangas dengan fokus pada:
+Rancang bangun ulang sistem informasi inventaris, peminjaman, penyewaan, dan pengembalian barang Desa Campaka Mulya dengan fokus pada:
 - **Backend**: Golang (Go 1.23+, Chi Router, `pgx/v5`, `bcrypt`, `golang-jwt`)
 - **Frontend**: Vue 3 (Vite, Pinia, Vue Router, Tailwind CSS, Lucide Icons)
 - **Database**: PostgreSQL

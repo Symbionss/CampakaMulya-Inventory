@@ -17,8 +17,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
-	"inventory-cimarangas/backend/internal/config"
-	"inventory-cimarangas/backend/internal/database"
+	"inventory-campakamulya/backend/internal/config"
+	"inventory-campakamulya/backend/internal/database"
 )
 
 var mimeToExt = map[string]string{
@@ -100,7 +100,7 @@ func main() {
 func EnsureBcryptHash(rawPassword string) (string, error) {
 	trimmed := strings.TrimSpace(rawPassword)
 	if trimmed == "" {
-		trimmed = "cimarangas123"
+		trimmed = "campakamulya123"
 	}
 	if strings.HasPrefix(trimmed, "$2a$") || strings.HasPrefix(trimmed, "$2b$") || strings.HasPrefix(trimmed, "$2y$") {
 		return trimmed, nil

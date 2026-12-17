@@ -17,6 +17,7 @@ import {
   ExternalLink,
   KeyRound,
   LogOut,
+  Leaf,
 } from 'lucide-vue-next'
 import api from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
@@ -47,7 +48,7 @@ const navItems = [
   { to: '/admin/stock-in', label: 'Barang Masuk', icon: ArrowDownToLine },
   { to: '/admin/stock-out', label: 'Barang Keluar', icon: ArrowUpFromLine },
   { to: '/admin/borrowings', label: 'Peminjaman & Kembali', icon: ClipboardList },
-  { to: '/admin/reports', label: 'Laporan (PDF/CSV)', icon: FileText },
+  { to: '/admin/reports', label: 'Laporan (PDF/Excel)', icon: FileText },
   { to: '/admin/analytics', label: 'Analitik Grafik', icon: BarChart3 },
   { to: '/admin/settings', label: 'Pengaturan', icon: Settings },
 ]
@@ -93,7 +94,7 @@ async function submitChangePassword() {
 </script>
 
 <template>
-  <div class="flex min-h-screen bg-slate-50 text-slate-800">
+  <div class="flex min-h-screen text-slate-800">
     <!-- Mobile Backdrop -->
     <div
       v-if="mobileMenuOpen"
@@ -111,11 +112,11 @@ async function submitChangePassword() {
     >
       <div class="flex h-16 items-center justify-between border-b border-slate-200 px-4">
         <div class="flex items-center gap-2.5 overflow-hidden">
-          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-            <Package class="h-5 w-5" />
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-white">
+            <Leaf class="h-5 w-5" />
           </div>
           <div v-show="!collapsed" class="min-w-0">
-            <p class="truncate text-sm font-bold text-slate-900">Desa Cimarangas</p>
+            <p class="truncate font-display text-base font-bold text-emerald-800">Campaka Mulya</p>
             <p class="truncate text-[11px] text-slate-500">Admin Inventaris</p>
           </div>
         </div>
@@ -144,9 +145,9 @@ async function submitChangePassword() {
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
-          class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition"
+          class="flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition"
           :class="isActive(item)
-            ? 'bg-emerald-50 text-emerald-700'
+            ? 'bg-emerald-700 text-white shadow-sm'
             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
           :title="collapsed ? item.label : ''"
           @click="mobileMenuOpen = false"
@@ -168,9 +169,9 @@ async function submitChangePassword() {
     </aside>
 
     <!-- Main Area -->
-    <div class="flex min-w-0 flex-1 flex-col">
+    <div class="flex min-w-0 flex-1 flex-col bg-cream/85 backdrop-blur-sm">
       <header class="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
-        <div class="flex items-center gap-3">
+        <div class="flex min-w-0 items-center gap-3">
           <button
             type="button"
             class="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
@@ -178,11 +179,11 @@ async function submitChangePassword() {
           >
             <Menu class="h-5 w-5" />
           </button>
-          <h1 class="text-base font-bold text-slate-900 sm:text-lg">{{ currentPageTitle }}</h1>
+          <h1 class="truncate text-base font-bold text-slate-900 sm:text-lg">{{ currentPageTitle }}</h1>
         </div>
 
         <div class="flex items-center gap-2">
-          <span class="hidden text-sm text-slate-600 sm:inline">
+          <span class="hidden text-sm text-slate-600 xl:inline">
             {{ auth.user?.full_name || 'Admin' }}
           </span>
           <BaseButton size="sm" variant="outline" @click="passwordModalOpen = true">
@@ -197,7 +198,9 @@ async function submitChangePassword() {
       </header>
 
       <main class="flex-1 p-4 sm:p-6">
-        <RouterView />
+        <div class="mx-auto w-full max-w-[1600px]">
+          <RouterView />
+        </div>
       </main>
     </div>
 

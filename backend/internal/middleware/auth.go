@@ -7,7 +7,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 type contextKey string

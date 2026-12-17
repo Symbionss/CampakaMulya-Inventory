@@ -104,7 +104,7 @@ async function saveSettings() {
         <BaseInput
           v-model="form.rental_qris_link"
           label="Tautan QRIS / Info Rekening (Opsional)"
-          placeholder="Contoh: https://qris.example.com/desa-cimarangas"
+          placeholder="Contoh: https://qris.example.com/desa-campakamulya"
         />
 
         <div>
@@ -126,7 +126,7 @@ async function saveSettings() {
 
     <!-- Pengaturan Gateway WhatsApp -->
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-2.5">
           <MessageCircle class="h-5 w-5 text-emerald-600" />
           <div>

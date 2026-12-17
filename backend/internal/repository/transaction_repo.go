@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"inventory-cimarangas/backend/internal/database"
-	"inventory-cimarangas/backend/internal/models"
+	"inventory-campakamulya/backend/internal/database"
+	"inventory-campakamulya/backend/internal/models"
 )
 
 type TransactionFilter struct {

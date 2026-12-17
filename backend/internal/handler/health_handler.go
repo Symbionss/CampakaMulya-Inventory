@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 // HealthHandler menangani pengecekan status server dan koneksi database.

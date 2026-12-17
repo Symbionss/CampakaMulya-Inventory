@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	"inventory-cimarangas/backend/internal/models"
+	"inventory-campakamulya/backend/internal/models"
 )
 
 func TestComputeBorrowingPlan(t *testing.T) {

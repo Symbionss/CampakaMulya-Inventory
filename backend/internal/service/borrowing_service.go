@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"inventory-cimarangas/backend/internal/database"
-	"inventory-cimarangas/backend/internal/models"
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/pkg/apperror"
+	"inventory-campakamulya/backend/internal/database"
+	"inventory-campakamulya/backend/internal/models"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/pkg/apperror"
 )
 
 type CreateBorrowingInput struct {
@@ -40,6 +40,9 @@ type RejectBorrowingInput struct {
 }
 
 type RequestReturnInput struct {
+	// BorrowerPhone wajib sama dengan nomor HP pemohon agar orang lain tidak bisa
+	// mengajukan pengembalian atas pengajuan yang bukan miliknya.
+	BorrowerPhone     string
 	ConditionOnReturn string
 	ReturnNotes       string
 	ReturnPhotoURL    *string
@@ -83,7 +86,14 @@ func NewBorrowingService(
 
 func (s *BorrowingService) List(ctx context.Context, filter repository.BorrowingFilter, isAdmin bool) ([]models.Borrowing, int64, error) {
 	if !isAdmin {
+		// Pengunjung publik hanya boleh melihat pengajuan miliknya sendiri berdasarkan nomor HP.
 		filter.IncludeHidden = false
+		filter.Phone = NormalizePhone(filter.Phone)
+		if len(filter.Phone) < MinPublicPhoneDigits {
+			return nil, 0, apperror.Validation("Masukkan nomor HP/WhatsApp yang dipakai saat mengajukan.")
+		}
+	} else if filter.Phone != "" {
+		filter.Phone = NormalizePhone(filter.Phone)
 	}
 	list, total, err := s.borrowingRepo.List(ctx, s.pool, filter)
 	if err != nil {
@@ -91,7 +101,7 @@ func (s *BorrowingService) List(ctx context.Context, filter repository.Borrowing
 	}
 	if !isAdmin {
 		for i := range list {
-			list[i].WhatsAppResponse = nil
+			SanitizeBorrowingForPublic(&list[i])
 		}
 	}
 	return list, total, nil
@@ -374,8 +384,8 @@ func (s *BorrowingService) RequestReturn(ctx context.Context, id int64, input Re
 		if err != nil {
 			return apperror.Internal("Gagal memeriksa data peminjaman.", err)
 		}
-		if b == nil {
-			return apperror.NotFound("Data peminjaman tidak ditemukan.")
+		if b == nil || NormalizePhone(input.BorrowerPhone) == "" || NormalizePhone(input.BorrowerPhone) != NormalizePhone(b.BorrowerPhone) {
+			return apperror.NotFound("Data peminjaman tidak ditemukan. Pastikan nomor HP sesuai dengan saat pengajuan.")
 		}
 		if b.Status != "borrowed" && b.Status != "approved" {
 			return apperror.Conflict("INVALID_STATE_TRANSITION", "Pengembalian hanya dapat diajukan untuk barang yang sedang dipinjam.")

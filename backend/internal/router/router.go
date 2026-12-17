@@ -9,10 +9,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"inventory-cimarangas/backend/internal/config"
-	"inventory-cimarangas/backend/internal/handler"
-	"inventory-cimarangas/backend/internal/middleware"
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/internal/config"
+	"inventory-campakamulya/backend/internal/handler"
+	"inventory-campakamulya/backend/internal/middleware"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 // Handlers mengelompokkan seluruh HTTP handler aplikasi untuk registrasi route.

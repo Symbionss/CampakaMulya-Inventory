@@ -11,9 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
-	"inventory-cimarangas/backend/internal/database"
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/pkg/apperror"
+	"inventory-campakamulya/backend/internal/database"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/pkg/apperror"
 )
 
 func setupIntegrationDB(t *testing.T) *pgxpool.Pool {
@@ -61,7 +61,7 @@ func setupIntegrationDB(t *testing.T) *pgxpool.Pool {
 
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO public_config (id, rental_qris_link, admin_whatsapp_number, whatsapp_api_token)
-		VALUES (1, 'https://qris.test/cimarangas', '6281234567890', 'secret-token')`); err != nil {
+		VALUES (1, 'https://qris.test/campakamulya', '6281234567890', 'secret-token')`); err != nil {
 		t.Fatalf("gagal seed public_config uji: %v", err)
 	}
 
@@ -153,8 +153,37 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 		t.Fatalf("expected stock 2 after approve, got %d", afterApproveItem.Stock)
 	}
 
+	// 4b. Privasi: publik wajib memasukkan nomor HP dan hanya melihat data yang disamarkan.
+	if _, _, err := borrowingSvc.List(ctx, repository.BorrowingFilter{Page: 1, Limit: 20}, false); err == nil {
+		t.Fatalf("expected public list without phone to be rejected")
+	}
+	publicList, _, err := borrowingSvc.List(ctx, repository.BorrowingFilter{Phone: "+62 812-9876-5432", Page: 1, Limit: 20}, false)
+	if err != nil || len(publicList) != 1 || publicList[0].ID != borrowing.ID {
+		t.Fatalf("expected public list by phone to return own borrowing, got %+v err=%v", publicList, err)
+	}
+	if publicList[0].BorrowerPhone != "0812*****432" || publicList[0].BorrowerAddress != "" {
+		t.Fatalf("expected masked personal data, got phone=%q address=%q", publicList[0].BorrowerPhone, publicList[0].BorrowerAddress)
+	}
+	otherList, _, err := borrowingSvc.List(ctx, repository.BorrowingFilter{Phone: "081111111111", Page: 1, Limit: 20}, false)
+	if err != nil || len(otherList) != 0 {
+		t.Fatalf("expected other phone to see nothing, got %d err=%v", len(otherList), err)
+	}
+	adminList, _, err := borrowingSvc.List(ctx, repository.BorrowingFilter{Page: 1, Limit: 20}, true)
+	if err != nil || len(adminList) == 0 || adminList[0].BorrowerPhone != "081298765432" {
+		t.Fatalf("expected admin to see full phone, got %+v err=%v", adminList, err)
+	}
+
+	// 4c. Pengembalian dengan nomor HP yang salah harus ditolak.
+	if _, err := borrowingSvc.RequestReturn(ctx, borrowing.ID, RequestReturnInput{
+		BorrowerPhone:     "081111111111",
+		ConditionOnReturn: "Baik",
+	}); err == nil {
+		t.Fatalf("expected request return with wrong phone to be rejected")
+	}
+
 	// 5. Warga ajukan pengembalian -> Admin verifikasi -> stok kembali jadi 4
 	reqRet, err := borrowingSvc.RequestReturn(ctx, borrowing.ID, RequestReturnInput{
+		BorrowerPhone:     "6281298765432",
 		ConditionOnReturn: "Baik",
 		ReturnNotes:       "Lengkap",
 	})

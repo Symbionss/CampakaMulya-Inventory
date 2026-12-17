@@ -2,8 +2,8 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import api from '@/services/api'
 
-const TOKEN_KEY = 'cimarangas_token'
-const USER_KEY = 'cimarangas_user'
+const TOKEN_KEY = 'campakamulya_token'
+const USER_KEY = 'campakamulya_user'
 
 function loadStoredUser() {
   try {

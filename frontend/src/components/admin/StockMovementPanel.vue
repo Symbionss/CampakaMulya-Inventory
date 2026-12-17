@@ -204,7 +204,7 @@ async function handleSubmit() {
       />
 
       <div v-else class="mt-4 overflow-x-auto">
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <table class="w-full min-w-[720px] divide-y divide-slate-200 text-sm print:min-w-0">
           <thead>
             <tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
               <th class="py-2.5 pr-4">Tanggal</th>

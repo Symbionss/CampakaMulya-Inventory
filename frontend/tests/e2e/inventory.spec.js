@@ -58,7 +58,7 @@ function createStatefulMockBackend() {
         success: true,
         message: 'OK',
         data: {
-          rental_qris_link: 'https://qris.test/cimarangas',
+          rental_qris_link: 'https://qris.test/campakamulya',
           rental_qris_image_url: '',
           admin_whatsapp_number: '6281234567890',
         },
@@ -76,9 +76,16 @@ function createStatefulMockBackend() {
 
     if (path === '/api/borrowings' && method === 'GET') {
       const includeHidden = url.searchParams.get('include_hidden') === 'true'
-      const list = includeHidden
+      const isAdmin = Boolean(req.headers()['authorization'])
+      const digits = (v) => String(v || '').replace(/\D/g, '').replace(/^62/, '0')
+      const phone = digits(url.searchParams.get('phone'))
+      if (!isAdmin && phone.length < 9) {
+        return json(422, { success: false, message: 'Masukkan nomor HP/WhatsApp yang dipakai saat mengajukan.' })
+      }
+      const list = (includeHidden && isAdmin
         ? state.borrowings
         : state.borrowings.filter((b) => !b.hidden_from_tracking_at)
+      ).filter((b) => isAdmin || digits(b.borrower_phone) === phone)
       return json(200, {
         success: true,
         message: 'OK',
@@ -265,6 +272,10 @@ test('alur lengkap pinjam/sewa, approve admin, pengembalian, verifikasi stok & r
   // 4. Kembali ke portal warga -> stok berkurang menjadi 3 -> ajukan pengembalian
   await page.goto('/')
   await expect(page.getByText('Tersedia 3 unit')).toBeVisible()
+  // Status hanya muncul setelah warga memasukkan nomor HP-nya sendiri
+  await expect(statusSection.getByText('Budi Santoso')).toHaveCount(0)
+  await statusSection.getByPlaceholder('Contoh: 0812 3456 7890').fill('081234567890')
+  await statusSection.getByRole('button', { name: 'Cek Status' }).click()
   await page.getByRole('button', { name: 'Ajukan Pengembalian' }).click()
   await page.getByRole('button', { name: 'Kirim Pengajuan Pengembalian' }).click()
   await expect(statusSection.locator('span').filter({ hasText: 'Menunggu Cek Admin' })).toBeVisible()

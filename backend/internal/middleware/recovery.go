@@ -6,7 +6,7 @@ import (
 	"runtime/debug"
 	"time"
 
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 type statusRecorder struct {

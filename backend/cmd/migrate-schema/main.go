@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"inventory-cimarangas/backend/internal/config"
-	"inventory-cimarangas/backend/internal/database"
+	"inventory-campakamulya/backend/internal/config"
+	"inventory-campakamulya/backend/internal/database"
 )
 
 func main() {

@@ -5,9 +5,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"inventory-cimarangas/backend/internal/models"
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/pkg/apperror"
+	"inventory-campakamulya/backend/internal/models"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/pkg/apperror"
 )
 
 type DashboardService struct {

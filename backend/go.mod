@@ -1,4 +1,4 @@
-module inventory-cimarangas/backend
+module inventory-campakamulya/backend
 
 go 1.23.1
 

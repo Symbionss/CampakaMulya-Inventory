@@ -1,4 +1,4 @@
-# Alur Pengerjaan: Rebuild Website Inventaris Desa Cimarangas (Go + Vue + PostgreSQL)
+# Alur Pengerjaan: Rebuild Website Inventaris Desa Campaka Mulya (Go + Vue + PostgreSQL)
 
 Dokumen ini menjadi panduan pengerjaan dari tahap perancangan hingga implementasi dan deployment, dengan mempertahankan konsep bisnis sistem lama namun menggunakan teknologi baru (**Golang + Vue 3 + PostgreSQL**) dan tampilan **UI minimalis yang ramah bagi orang awam teknologi**.
 

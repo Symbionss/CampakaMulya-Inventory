@@ -9,10 +9,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
-	"inventory-cimarangas/backend/internal/middleware"
-	"inventory-cimarangas/backend/internal/models"
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/pkg/apperror"
+	"inventory-campakamulya/backend/internal/middleware"
+	"inventory-campakamulya/backend/internal/models"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/pkg/apperror"
 )
 
 type AuthService struct {

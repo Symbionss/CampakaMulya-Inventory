@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"inventory-cimarangas/backend/internal/models"
+	"inventory-campakamulya/backend/internal/models"
 )
 
 func TestWhatsAppServiceSendBorrowingNotification(t *testing.T) {

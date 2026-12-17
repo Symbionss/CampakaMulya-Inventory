@@ -45,53 +45,53 @@ onMounted(async () => {
 <template>
   <div class="space-y-6">
     <!-- Metrik Utama -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-500">Total Jenis Barang</span>
-          <Package class="h-5 w-5 text-emerald-600" />
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-xs font-medium leading-snug text-slate-500 sm:text-sm">Total Jenis Barang</span>
+          <Package class="h-5 w-5 shrink-0 text-emerald-600" />
         </div>
-        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.total_items }}</p>
+        <p class="mt-2 text-lg font-bold text-slate-900 sm:text-2xl">{{ summary.total_items }}</p>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-500">Total Unit Tersedia</span>
-          <Boxes class="h-5 w-5 text-sky-600" />
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-xs font-medium leading-snug text-slate-500 sm:text-sm">Total Unit Tersedia</span>
+          <Boxes class="h-5 w-5 shrink-0 text-sky-600" />
         </div>
-        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.total_stock_units }} unit</p>
+        <p class="mt-2 text-lg font-bold text-slate-900 sm:text-2xl">{{ summary.total_stock_units }} unit</p>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-500">Menunggu Persetujuan</span>
-          <Clock class="h-5 w-5 text-amber-500" />
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-xs font-medium leading-snug text-slate-500 sm:text-sm">Menunggu Persetujuan</span>
+          <Clock class="h-5 w-5 shrink-0 text-amber-500" />
         </div>
-        <p class="mt-2 text-2xl font-bold text-amber-700">{{ summary.pending_borrowings }} pengajuan</p>
+        <p class="mt-2 text-lg font-bold text-amber-700 sm:text-2xl">{{ summary.pending_borrowings }} pengajuan</p>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-500">Sedang Dipinjam / Disewa</span>
-          <ClipboardCheck class="h-5 w-5 text-sky-600" />
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-xs font-medium leading-snug text-slate-500 sm:text-sm">Sedang Dipinjam / Disewa</span>
+          <ClipboardCheck class="h-5 w-5 shrink-0 text-sky-600" />
         </div>
-        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.active_borrowings }} transaksi</p>
+        <p class="mt-2 text-lg font-bold text-slate-900 sm:text-2xl">{{ summary.active_borrowings }} transaksi</p>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-500">Pengembalian Menunggu Cek</span>
-          <RotateCcw class="h-5 w-5 text-amber-600" />
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-xs font-medium leading-snug text-slate-500 sm:text-sm">Pengembalian Menunggu Cek</span>
+          <RotateCcw class="h-5 w-5 shrink-0 text-amber-600" />
         </div>
-        <p class="mt-2 text-2xl font-bold text-slate-900">{{ summary.pending_returns }} pengajuan</p>
+        <p class="mt-2 text-lg font-bold text-slate-900 sm:text-2xl">{{ summary.pending_returns }} pengajuan</p>
       </div>
 
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-medium text-slate-500">Total Pendapatan Sewa</span>
-          <Wallet class="h-5 w-5 text-emerald-600" />
+      <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-xs font-medium leading-snug text-slate-500 sm:text-sm">Total Pendapatan Sewa</span>
+          <Wallet class="h-5 w-5 shrink-0 text-emerald-600" />
         </div>
-        <p class="mt-2 text-2xl font-bold text-emerald-700">{{ formatCurrency(summary.verified_rental_total) }}</p>
+        <p class="mt-2 text-lg font-bold text-emerald-700 sm:text-2xl">{{ formatCurrency(summary.verified_rental_total) }}</p>
       </div>
     </div>
 
@@ -100,7 +100,7 @@ onMounted(async () => {
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
-            <AlertTriangle class="h-5 w-5 text-red-500" />
+            <AlertTriangle class="h-5 w-5 shrink-0 text-red-500" />
             <h2 class="text-base font-bold text-slate-900">Barang Stok Menipis</h2>
           </div>
           <StatusBadge :variant="summary.low_stock_count > 0 ? 'danger' : 'success'">

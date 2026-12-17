@@ -1,6 +1,6 @@
-# Database PostgreSQL — Inventaris Desa Cimarangas (V2)
+# Database PostgreSQL — Inventaris Desa Campaka Mulya (V2)
 
-Direktori ini berisi skema migrasi PostgreSQL dan data awal (*seeder*) untuk aplikasi inventaris, peminjaman, penyewaan, dan pengembalian barang Desa Cimarangas.
+Direktori ini berisi skema migrasi PostgreSQL dan data awal (*seeder*) untuk aplikasi inventaris, peminjaman, penyewaan, dan pengembalian barang Desa Campaka Mulya.
 
 ## Struktur Direktori
 
@@ -42,30 +42,30 @@ Jalankan seluruh file `*.up.sql` secara berurutan lalu jalankan seeder:
 
 ```bash
 # 1. Buat database (jika belum ada)
-createdb -U postgres inventory_cimarangas_v2
+createdb -U postgres inventory_campakamulya_v2
 
 # 2. Jalankan migrasi naik (up) secara berurutan
 for f in database/migrations/*.up.sql; do
-  psql -U postgres -d inventory_cimarangas_v2 -v ON_ERROR_STOP=1 -f "$f"
+  psql -U postgres -d inventory_campakamulya_v2 -v ON_ERROR_STOP=1 -f "$f"
 done
 
 # 3. Jalankan seeder awal
-psql -U postgres -d inventory_cimarangas_v2 -v ON_ERROR_STOP=1 -f database/seeds/001_initial_seed.sql
+psql -U postgres -d inventory_campakamulya_v2 -v ON_ERROR_STOP=1 -f database/seeds/001_initial_seed.sql
 ```
 
 ### Menggunakan PowerShell (Windows)
 
 ```powershell
 Get-ChildItem database\migrations\*.up.sql | Sort-Object Name | ForEach-Object {
-    psql -U postgres -d inventory_cimarangas_v2 -v ON_ERROR_STOP=1 -f $_.FullName
+    psql -U postgres -d inventory_campakamulya_v2 -v ON_ERROR_STOP=1 -f $_.FullName
 }
-psql -U postgres -d inventory_cimarangas_v2 -v ON_ERROR_STOP=1 -f database\seeds\001_initial_seed.sql
+psql -U postgres -d inventory_campakamulya_v2 -v ON_ERROR_STOP=1 -f database\seeds\001_initial_seed.sql
 ```
 
 ### Menggunakan `golang-migrate`
 
 ```bash
-migrate -path database/migrations -database "postgres://postgres:postgres@localhost:5432/inventory_cimarangas_v2?sslmode=disable" up
+migrate -path database/migrations -database "postgres://postgres:postgres@localhost:5432/inventory_campakamulya_v2?sslmode=disable" up
 ```
 
 ## Akun Admin Default (Development)

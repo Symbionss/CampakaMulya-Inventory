@@ -8,10 +8,10 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"inventory-cimarangas/backend/internal/models"
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/pkg/apperror"
-	"inventory-cimarangas/backend/pkg/upload"
+	"inventory-campakamulya/backend/internal/models"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/pkg/apperror"
+	"inventory-campakamulya/backend/pkg/upload"
 )
 
 type ItemInput struct {

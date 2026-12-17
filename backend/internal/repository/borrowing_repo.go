@@ -9,18 +9,27 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"inventory-cimarangas/backend/internal/database"
-	"inventory-cimarangas/backend/internal/models"
+	"inventory-campakamulya/backend/internal/database"
+	"inventory-campakamulya/backend/internal/models"
 )
 
 type BorrowingFilter struct {
 	Search        string
+	// Phone (sudah dinormalisasi, mis. "081234567890") membatasi hasil ke pengajuan milik nomor tersebut.
+	Phone         string
 	Status        string
 	BorrowType    string
 	IncludeHidden bool
 	Page          int
 	Limit         int
 }
+
+// normalizedPhoneSQL menyeragamkan borrower_phone di SQL dengan aturan yang sama seperti service.NormalizePhone.
+const normalizedPhoneSQL = `(CASE
+	WHEN regexp_replace(borrower_phone, '\D', '', 'g') LIKE '62%' THEN '0' || substr(regexp_replace(borrower_phone, '\D', '', 'g'), 3)
+	WHEN regexp_replace(borrower_phone, '\D', '', 'g') LIKE '8%' THEN '0' || regexp_replace(borrower_phone, '\D', '', 'g')
+	ELSE regexp_replace(borrower_phone, '\D', '', 'g')
+END)`
 
 type BorrowingRepository struct{}
 
@@ -65,6 +74,10 @@ func (r *BorrowingRepository) List(ctx context.Context, db database.DBTX, f Borr
 
 	if !f.IncludeHidden {
 		conditions = append(conditions, "hidden_from_tracking_at IS NULL")
+	}
+	if p := strings.TrimSpace(f.Phone); p != "" {
+		args = append(args, p)
+		conditions = append(conditions, fmt.Sprintf("%s = $%d", normalizedPhoneSQL, len(args)))
 	}
 	if s := strings.TrimSpace(f.Search); s != "" {
 		args = append(args, "%"+s+"%")

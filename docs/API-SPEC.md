@@ -1,6 +1,6 @@
-# Spesifikasi Kontrak API — Inventaris Desa Cimarangas (V2)
+# Spesifikasi Kontrak API — Inventaris Desa Campaka Mulya (V2)
 
-Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend (Golang) untuk sistem inventaris, peminjaman, penyewaan, dan pengembalian barang Desa Cimarangas.
+Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend (Golang) untuk sistem inventaris, peminjaman, penyewaan, dan pengembalian barang Desa Campaka Mulya.
 
 ---
 
@@ -97,7 +97,7 @@ Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend 
   "success": true,
   "message": "Konfigurasi publik berhasil diambil.",
   "data": {
-    "rental_qris_link": "https://qris.example.com/cimarangas",
+    "rental_qris_link": "https://qris.example.com/campakamulya",
     "rental_qris_image_url": "/uploads/qris/qris-desa.png",
     "admin_whatsapp_number": "6281234567890"
   }
@@ -311,8 +311,8 @@ Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend 
       "id": 1,
       "username": "admin",
       "role": "admin",
-      "full_name": "Administrator Desa Cimarangas",
-      "email": "admin@cimarangas.desa.id",
+      "full_name": "Administrator Desa Campaka Mulya",
+      "email": "admin@campakamulya.desa.id",
       "status": "active",
       "join_date": "2026-12-11"
     }
@@ -531,12 +531,12 @@ Field sama dengan `POST /api/items`. Jika file `image` baru diupload, file lama 
   "message": "Pengaturan berhasil diambil.",
   "data": {
     "id": 1,
-    "rental_qris_link": "https://qris.example.com/cimarangas",
+    "rental_qris_link": "https://qris.example.com/campakamulya",
     "rental_qris_image_url": "/uploads/qris/qris-desa.png",
     "admin_whatsapp_number": "6281234567890",
     "whatsapp_api_url": "https://api.fonnte.com/send",
     "whatsapp_api_token_configured": true,
-    "whatsapp_message_template": "Halo Admin Desa Cimarangas, ..."
+    "whatsapp_message_template": "Halo Admin Desa Campaka Mulya, ..."
   }
 }
 ```

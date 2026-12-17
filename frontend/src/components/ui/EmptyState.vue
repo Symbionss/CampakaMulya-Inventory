@@ -21,7 +21,7 @@ defineProps({
       </slot>
     </div>
     <h3 class="mt-4 text-base font-semibold text-slate-800">{{ title }}</h3>
-    <p class="mt-1 max-w-md text-sm text-slate-500">{{ description }}</p>
+    <p v-if="description" class="mt-1 max-w-md text-sm text-slate-500">{{ description }}</p>
     <div v-if="$slots.action" class="mt-5">
       <slot name="action" />
     </div>

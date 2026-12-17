@@ -230,7 +230,7 @@ const adminWhatsAppLink = computed(() => {
   const num = (props.publicConfig?.admin_whatsapp_number || '').replace(/\D/g, '')
   if (!num || !submittedBorrowing.value) return ''
   const text = encodeURIComponent(
-    `Halo Admin Desa Cimarangas, saya ${submittedBorrowing.value.borrower_name} baru mengajukan ${
+    `Halo Admin Desa Campaka Mulya, saya ${submittedBorrowing.value.borrower_name} baru mengajukan ${
       submittedBorrowing.value.borrow_type === 'penyewaan' ? 'Sewa Barang' : 'Pinjam Gratis'
     } untuk ${submittedBorrowing.value.item_name} (${submittedBorrowing.value.quantity} unit).`
   )
@@ -459,7 +459,7 @@ const adminWhatsAppLink = computed(() => {
           <div v-if="publicConfig?.rental_qris_image_url" class="mt-4">
             <img
               :src="publicConfig.rental_qris_image_url"
-              alt="QRIS Pembayaran Desa Cimarangas"
+              alt="QRIS Pembayaran Desa Campaka Mulya"
               class="mx-auto h-52 w-52 rounded-xl border border-slate-200 bg-white object-contain p-2"
             />
           </div>

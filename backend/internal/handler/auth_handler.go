@@ -3,9 +3,9 @@ package handler
 import (
 	"net/http"
 
-	"inventory-cimarangas/backend/internal/middleware"
-	"inventory-cimarangas/backend/internal/service"
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/internal/middleware"
+	"inventory-campakamulya/backend/internal/service"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 type AuthHandler struct {

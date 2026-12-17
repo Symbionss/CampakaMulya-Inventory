@@ -3,8 +3,8 @@ package handler
 import (
 	"net/http"
 
-	"inventory-cimarangas/backend/internal/service"
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/internal/service"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 type DashboardHandler struct {

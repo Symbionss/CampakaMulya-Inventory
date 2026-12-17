@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"inventory-cimarangas/backend/internal/database"
-	"inventory-cimarangas/backend/internal/models"
+	"inventory-campakamulya/backend/internal/database"
+	"inventory-campakamulya/backend/internal/models"
 )
 
 type ConfigRepository struct{}

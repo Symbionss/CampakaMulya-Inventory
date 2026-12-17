@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"inventory-cimarangas/backend/internal/config"
-	"inventory-cimarangas/backend/internal/handler"
+	"inventory-campakamulya/backend/internal/config"
+	"inventory-campakamulya/backend/internal/handler"
 )
 
 func newTestRouter(t *testing.T, uploadDir string) http.Handler {

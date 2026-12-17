@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	"inventory-cimarangas/backend/internal/middleware"
-	"inventory-cimarangas/backend/internal/repository"
-	"inventory-cimarangas/backend/internal/service"
-	"inventory-cimarangas/backend/pkg/apperror"
-	"inventory-cimarangas/backend/pkg/response"
+	"inventory-campakamulya/backend/internal/middleware"
+	"inventory-campakamulya/backend/internal/repository"
+	"inventory-campakamulya/backend/internal/service"
+	"inventory-campakamulya/backend/pkg/apperror"
+	"inventory-campakamulya/backend/pkg/response"
 )
 
 type BorrowingHandler struct {
@@ -47,6 +47,7 @@ func (h *BorrowingHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	list, total, err := h.borrowingService.List(r.Context(), repository.BorrowingFilter{
 		Search:        q.Get("search"),
+		Phone:         q.Get("phone"),
 		Status:        q.Get("status"),
 		BorrowType:    q.Get("borrow_type"),
 		IncludeHidden: includeHidden,
@@ -172,10 +173,12 @@ func (h *BorrowingHandler) RequestReturn(w http.ResponseWriter, r *http.Request)
 		if saved != nil {
 			input.ReturnPhotoURL = &saved.URL
 		}
+		input.BorrowerPhone = r.FormValue("borrower_phone")
 		input.ConditionOnReturn = r.FormValue("condition_on_return")
 		input.ReturnNotes = r.FormValue("return_notes")
 	} else {
 		var req struct {
+			BorrowerPhone     string `json:"borrower_phone"`
 			ConditionOnReturn string `json:"condition_on_return"`
 			ReturnNotes       string `json:"return_notes"`
 		}
@@ -183,6 +186,7 @@ func (h *BorrowingHandler) RequestReturn(w http.ResponseWriter, r *http.Request)
 			handleError(w, err)
 			return
 		}
+		input.BorrowerPhone = req.BorrowerPhone
 		input.ConditionOnReturn = req.ConditionOnReturn
 		input.ReturnNotes = req.ReturnNotes
 	}

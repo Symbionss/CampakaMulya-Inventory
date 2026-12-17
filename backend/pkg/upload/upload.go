@@ -12,7 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"inventory-cimarangas/backend/pkg/apperror"
+	"inventory-campakamulya/backend/pkg/apperror"
 )
 
 var allowedExtensions = map[string]string{

@@ -1,6 +1,6 @@
 # Panduan Operasional Server, Migrasi Data & Deployment
 
-Dokumen ini menjelaskan cara menjalankan sistem Inventaris Barang Desa Cimarangas (V2) di server produksi menggunakan Docker Compose serta cara memigrasi data dari database PostgreSQL lama.
+Dokumen ini menjelaskan cara menjalankan sistem Inventaris Barang Desa Campaka Mulya (V2) di server produksi menggunakan Docker Compose serta cara memigrasi data dari database PostgreSQL lama.
 
 ---
 
@@ -15,7 +15,7 @@ cp .env.example .env
 Variabel penting yang **wajib** diubah di lingkungan produksi (`.env`):
 - `POSTGRES_PASSWORD`: Gunakan kata sandi database yang kuat.
 - `JWT_SECRET`: Isi dengan string acak minimal 32 karakter (contoh: `openssl rand -hex 32`).
-- `CORS_ALLOWED_ORIGINS`: Domain resmi portal (contoh: `https://inventaris.cimarangas.desa.id`).
+- `CORS_ALLOWED_ORIGINS`: Domain resmi portal (contoh: `https://inventaris.campakamulya.desa.id`).
 - `RUN_SEED`: Set `true` saat instalasi awal baru agar akun `admin` default & data awal terisi (set `false` jika memigrasi data lama).
 
 ---
@@ -51,7 +51,7 @@ Jalankan dari folder `backend/`:
 
 ```bash
 OLD_DATABASE_URL="postgres://user:pass@host-lama:5432/db_lama?sslmode=disable" \
-DATABASE_URL="postgres://postgres:postgres@localhost:5432/inventory_cimarangas_v2?sslmode=disable" \
+DATABASE_URL="postgres://postgres:postgres@localhost:5432/inventory_campakamulya_v2?sslmode=disable" \
 go run ./cmd/migrate-legacy -dry-run
 ```
 
@@ -61,7 +61,7 @@ go run ./cmd/migrate-legacy -dry-run
 
 ```bash
 OLD_DATABASE_URL="postgres://user:pass@host-lama:5432/db_lama?sslmode=disable" \
-DATABASE_URL="postgres://postgres:postgres@localhost:5432/inventory_cimarangas_v2?sslmode=disable" \
+DATABASE_URL="postgres://postgres:postgres@localhost:5432/inventory_campakamulya_v2?sslmode=disable" \
 go run ./cmd/migrate-legacy
 ```
 
@@ -77,12 +77,12 @@ docker compose exec backend /app/migrate-legacy -old-db "postgres://user:pass@ho
 
 ### Backup Database PostgreSQL
 ```bash
-docker compose exec -T postgres pg_dump -U postgres inventory_cimarangas_v2 > backup_$(date +%Y%m%d).sql
+docker compose exec -T postgres pg_dump -U postgres inventory_campakamulya_v2 > backup_$(date +%Y%m%d).sql
 ```
 
 ### Backup Folder Gambar Upload (`backend_uploads`)
 ```bash
-docker run --rm -v inventory-cimarangas-go-vue_backend_uploads:/data -v "$(pwd)":/backup alpine \
+docker run --rm -v inventory-campakamulya-go-vue_backend_uploads:/data -v "$(pwd)":/backup alpine \
   tar czf /backup/uploads_$(date +%Y%m%d).tar.gz -C /data .
 ```
 

@@ -9,9 +9,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"inventory-cimarangas/backend/pkg/apperror"
-	"inventory-cimarangas/backend/pkg/response"
-	"inventory-cimarangas/backend/pkg/upload"
+	"inventory-campakamulya/backend/pkg/apperror"
+	"inventory-campakamulya/backend/pkg/response"
+	"inventory-campakamulya/backend/pkg/upload"
 )
 
 func handleError(w http.ResponseWriter, err error) {
