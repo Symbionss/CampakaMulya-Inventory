@@ -83,7 +83,7 @@ async function handleSubmit() {
               v-model="username"
               label="Username"
               required
-              placeholder="Contoh: admin"
+              placeholder="Masukkan username"
             />
 
             <BaseInput

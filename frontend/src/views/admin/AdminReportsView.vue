@@ -27,6 +27,17 @@ const MONTH_NAMES = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ]
 
+// Input type="month" bawaan browser menampilkan nama bulan dalam bahasa browser
+// (mis. "December"), jadi bulan & tahun dipilih lewat dua dropdown berbahasa Indonesia.
+const pickedMonth = computed({
+  get: () => selectedMonth.value.split('-')[1],
+  set: (m) => { selectedMonth.value = `${selectedMonth.value.split('-')[0]}-${m}` },
+})
+const pickedMonthYear = computed({
+  get: () => selectedMonth.value.split('-')[0],
+  set: (y) => { selectedMonth.value = `${y}-${selectedMonth.value.split('-')[1]}` },
+})
+
 function applyPeriod() {
   if (periodMode.value === 'month' && selectedMonth.value) {
     const [y, m] = selectedMonth.value.split('-').map(Number)
@@ -273,12 +284,26 @@ async function exportExcel() {
         <template v-if="periodMode === 'month'">
           <div class="lg:col-span-2">
             <label class="mb-1.5 block text-sm font-medium text-slate-700">Bulan</label>
-            <input
-              v-model="selectedMonth"
-              type="month"
-              :disabled="reportType === 'items'"
-              class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
-            />
+            <div class="grid grid-cols-[1fr_auto] gap-2">
+              <select
+                v-model="pickedMonth"
+                aria-label="Bulan"
+                :disabled="reportType === 'items'"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
+              >
+                <option v-for="(name, i) in MONTH_NAMES" :key="name" :value="String(i + 1).padStart(2, '0')">
+                  {{ name }}
+                </option>
+              </select>
+              <select
+                v-model="pickedMonthYear"
+                aria-label="Tahun"
+                :disabled="reportType === 'items'"
+                class="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 disabled:bg-slate-100 disabled:text-slate-400"
+              >
+                <option v-for="y in yearOptions" :key="y" :value="y">{{ y }}</option>
+              </select>
+            </div>
           </div>
         </template>
         <template v-else-if="periodMode === 'year'">
@@ -349,6 +374,9 @@ async function exportExcel() {
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
+            <tr v-if="items.length === 0">
+              <td colspan="7" class="py-10 text-center text-sm text-slate-500">Belum ada data barang.</td>
+            </tr>
             <tr v-for="i in items" :key="i.id">
               <td class="py-2.5 pr-3 font-mono text-xs">{{ i.code }}</td>
               <td class="py-2.5 pr-3 font-medium">{{ i.name }}</td>
@@ -377,6 +405,9 @@ async function exportExcel() {
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
+            <tr v-if="transactions.length === 0">
+              <td colspan="7" class="py-10 text-center text-sm text-slate-500">Tidak ada transaksi pada periode ini.</td>
+            </tr>
             <tr v-for="t in transactions" :key="t.id">
               <td class="py-2.5 pr-3 text-xs">{{ formatDateTime(t.date) }}</td>
               <td class="py-2.5 pr-3 font-medium">{{ t.type === 'in' ? 'Masuk' : 'Keluar' }}</td>
@@ -405,6 +436,9 @@ async function exportExcel() {
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
+            <tr v-if="filteredBorrowings.length === 0">
+              <td colspan="7" class="py-10 text-center text-sm text-slate-500">Tidak ada peminjaman pada periode ini.</td>
+            </tr>
             <tr v-for="b in filteredBorrowings" :key="b.id">
               <td class="py-2.5 pr-3">#{{ b.id }}</td>
               <td class="py-2.5 pr-3">{{ borrowTypeLabel(b.borrow_type) }}</td>

@@ -15,6 +15,8 @@ import {
   Trees,
   MessageCircle,
   HandHeart,
+  Menu,
+  X,
 } from 'lucide-vue-next'
 import api from '@/services/api'
 import { itemImage, itemImageCredit } from '@/utils/itemImage'
@@ -53,6 +55,8 @@ const trackingPhone = ref('')
 const trackedPhone = ref('')
 const trackingError = ref('')
 const trackingStatusFilter = ref('all')
+
+const mobileMenuOpen = ref(false)
 
 const borrowModalOpen = ref(false)
 const selectedItemForBorrow = ref(null)
@@ -151,6 +155,7 @@ function openBorrowModal(item = null) {
 }
 
 function openReturnModal(borrowing = null) {
+  mobileMenuOpen.value = false
   selectedBorrowingForReturn.value = borrowing
   returnModalOpen.value = true
 }
@@ -164,6 +169,16 @@ const waLink = computed(() => {
   const normalized = raw.startsWith('0') ? `62${raw.slice(1)}` : raw
   return `https://wa.me/${normalized}`
 })
+
+// Foto contoh berlisensi CC BY wajib mencantumkan nama fotografer.
+const photoCredits = computed(() => [...new Set(items.value.map(itemImageCredit).filter(Boolean))])
+
+const howToSteps = [
+  { title: 'Pilih barang', text: 'Cari di katalog dan cek stoknya.' },
+  { title: 'Isi data diri', text: 'Nama, nomor HP, dan tanggal pakai.' },
+  { title: 'Bayar QRIS', text: 'Khusus barang sewa; barang pinjam gratis.' },
+  { title: 'Tunggu persetujuan', text: 'Pantau lewat Cek Status di bawah.' },
+]
 
 const developers = [
   'Sheren Aulia Azahra',
@@ -181,6 +196,7 @@ function initials(name) {
 }
 
 function scrollToKatalog() {
+  mobileMenuOpen.value = false
   document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth' })
 }
 
@@ -224,7 +240,7 @@ function canRequestReturn(b) {
                 <Leaf class="h-5 w-5" />
               </span>
               <span class="leading-tight">
-                <span class="block font-display text-lg font-bold text-emerald-800">Campaka Mulya</span>
+                <span class="block whitespace-nowrap font-display text-base font-bold text-emerald-800 sm:text-lg">Campaka Mulya</span>
                 <span class="block text-[10px] font-medium uppercase tracking-wider text-slate-500">
                   Inventaris Desa
                 </span>
@@ -240,6 +256,7 @@ function canRequestReturn(b) {
               </button>
             </nav>
 
+            <div class="flex shrink-0 items-center gap-2">
             <RouterLink
               :title="auth.isAuthenticated ? 'Panel Admin' : 'Login Admin'"
               :to="auth.isAuthenticated ? '/admin' : '/login'"
@@ -249,7 +266,33 @@ function canRequestReturn(b) {
               <LogIn v-else class="h-4 w-4" />
               <span class="hidden sm:inline">{{ auth.isAuthenticated ? 'Panel Admin' : 'Login Admin' }}</span>
             </RouterLink>
+            <button
+              type="button"
+              class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-700 transition hover:bg-emerald-50 md:hidden"
+              :aria-expanded="mobileMenuOpen"
+              aria-controls="menu-hp"
+              :aria-label="mobileMenuOpen ? 'Tutup menu' : 'Buka menu'"
+              @click="mobileMenuOpen = !mobileMenuOpen"
+            >
+              <X v-if="mobileMenuOpen" class="h-5 w-5" />
+              <Menu v-else class="h-5 w-5" />
+            </button>
+            </div>
           </div>
+
+          <!-- Menu navigasi untuk layar HP -->
+          <nav
+            v-if="mobileMenuOpen"
+            id="menu-hp"
+            class="mx-auto mt-2 flex max-w-6xl flex-col rounded-3xl bg-white/95 p-2 text-sm font-semibold text-slate-700 shadow-soft backdrop-blur md:hidden"
+          >
+            <a href="#" class="rounded-2xl px-4 py-3 hover:bg-emerald-50" @click="mobileMenuOpen = false">Beranda</a>
+            <a href="#katalog" class="rounded-2xl px-4 py-3 hover:bg-emerald-50" @click="mobileMenuOpen = false">Katalog Barang</a>
+            <a href="#cek-status" class="rounded-2xl px-4 py-3 hover:bg-emerald-50" @click="mobileMenuOpen = false">Cek Status</a>
+            <button type="button" class="rounded-2xl px-4 py-3 text-left hover:bg-emerald-50" @click="openReturnModal(null)">
+              Pengembalian
+            </button>
+          </nav>
         </header>
 
         <!-- Isi hero -->
@@ -323,7 +366,7 @@ function canRequestReturn(b) {
     </section>
 
     <!-- ================= SELAMAT DATANG ================= -->
-    <section class="mx-auto grid max-w-6xl 2xl:max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-2 md:py-20">
+    <section class="mx-auto grid max-w-6xl 2xl:max-w-7xl items-center gap-10 px-5 py-16 md:grid-cols-2 md:pb-20 md:pt-28">
       <div class="relative mx-auto w-full max-w-md md:mx-0">
         <div class="overflow-hidden rounded-3xl border-[6px] border-white shadow-soft">
           <img
@@ -355,6 +398,24 @@ function canRequestReturn(b) {
         <h2 class="font-display text-3xl font-bold leading-snug text-emerald-950 sm:text-4xl">
           Selamat Datang di Desa Campaka Mulya
         </h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+          Warga bisa meminjam atau menyewa perlengkapan milik desa untuk hajatan, rapat, dan kegiatan
+          kampung tanpa perlu membuat akun.
+        </p>
+
+        <ol class="mt-5 grid gap-3 sm:grid-cols-2">
+          <li v-for="(step, i) in howToSteps" :key="step.title" class="flex gap-3">
+            <span
+              class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white"
+            >
+              {{ i + 1 }}
+            </span>
+            <span class="leading-snug">
+              <span class="block text-sm font-bold text-slate-900">{{ step.title }}</span>
+              <span class="block text-xs text-slate-500">{{ step.text }}</span>
+            </span>
+          </li>
+        </ol>
 
         <div class="mt-6 grid grid-cols-3 gap-3">
           <div class="rounded-2xl bg-white p-3 text-center shadow-sm">
@@ -429,29 +490,24 @@ function canRequestReturn(b) {
           description=""
         />
 
-        <div v-else class="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <!-- Flex rata tengah agar katalog yang isinya sedikit tidak menumpuk di kiri. -->
+        <div v-else class="mt-8 flex flex-wrap justify-center gap-6">
           <article
             v-for="item in filteredItems"
             :key="item.id"
-            class="group flex flex-col overflow-hidden rounded-3xl bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:shadow-soft"
+            class="group flex w-full flex-col sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)] 2xl:w-[calc((100%-4.5rem)/4)] overflow-hidden rounded-3xl bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:shadow-soft"
           >
             <div class="relative h-48 overflow-hidden rounded-2xl bg-sage-50">
               <img
                 v-if="itemImage(item)"
                 :src="itemImage(item)"
                 :alt="item.name"
+                :title="itemImageCredit(item) ? `Foto: ${itemImageCredit(item)}` : undefined"
                 class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
               />
               <div v-else class="flex h-full w-full items-center justify-center text-emerald-200">
                 <Package class="h-14 w-14" />
               </div>
-
-              <span
-                v-if="itemImageCredit(item)"
-                class="absolute bottom-1.5 right-2 rounded bg-black/30 px-1.5 py-0.5 text-[9px] text-white/80"
-              >
-                Foto: {{ itemImageCredit(item) }}
-              </span>
 
               <div class="absolute left-3 top-3">
                 <StatusBadge :variant="item.stock > 0 ? 'success' : 'danger'">
@@ -630,6 +686,9 @@ function canRequestReturn(b) {
       </div>
       <div class="border-t border-emerald-800 py-4 text-center text-xs text-emerald-200/70">
         © {{ new Date().getFullYear() }} Desa Campaka Mulya · Telkom University
+        <p v-if="photoCredits.length" class="mt-1 px-5 text-[11px] text-emerald-200/50">
+          Foto contoh barang: {{ photoCredits.join(', ') }}
+        </p>
       </div>
     </footer>
 

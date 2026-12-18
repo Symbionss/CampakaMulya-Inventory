@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test'
 
+// Frontend menolak token yang bukan JWT atau sudah kedaluwarsa, jadi mock perlu
+// token berbentuk JWT dengan exp jauh di masa depan (tanda tangan tidak dicek di browser).
+function base64Url(value) {
+  return Buffer.from(JSON.stringify(value)).toString('base64url')
+}
+const MOCK_JWT = `${base64Url({ alg: 'HS256', typ: 'JWT' })}.${base64Url({ sub: '1', exp: 4102444800 })}.e2e-signature`
+const MOCK_ADMIN = { id: 1, username: 'admin', role: 'admin', full_name: 'Administrator Desa' }
+
 function createStatefulMockBackend() {
   const state = {
     items: [
@@ -187,11 +195,17 @@ function createStatefulMockBackend() {
       return json(200, {
         success: true,
         message: 'Login berhasil.',
-        data: {
-          token: 'e2e-mock-jwt-token',
-          user: { id: 1, username: 'admin', role: 'admin', full_name: 'Administrator Desa' },
-        },
+        data: { token: MOCK_JWT, user: MOCK_ADMIN },
       })
+    }
+
+    // Panel admin memverifikasi sesi ke server setiap halaman dimuat.
+    if (path === '/api/auth/me' && method === 'GET') {
+      const auth = req.headers()['authorization'] || ''
+      if (auth !== `Bearer ${MOCK_JWT}`) {
+        return json(401, { success: false, message: 'Sesi tidak valid.' })
+      }
+      return json(200, { success: true, message: 'OK', data: MOCK_ADMIN })
     }
 
     if (path === '/api/returns-public' && method === 'GET') {

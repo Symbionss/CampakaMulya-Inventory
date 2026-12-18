@@ -59,14 +59,14 @@ const totalSteps = computed(() => (isRental.value ? 4 : 3))
 const stepsMeta = computed(() => {
   if (isRental.value) {
     return [
-      { id: 1, label: 'Pilih Barang' },
+      { id: 1, label: 'Barang' },
       { id: 2, label: 'Data Diri' },
       { id: 3, label: 'Bayar QRIS' },
       { id: 4, label: 'Konfirmasi' },
     ]
   }
   return [
-    { id: 1, label: 'Pilih Barang' },
+    { id: 1, label: 'Barang' },
     { id: 2, label: 'Data Diri' },
     { id: 3, label: 'Konfirmasi' },
   ]
@@ -310,7 +310,8 @@ const adminWhatsAppLink = computed(() => {
           >
             {{ s.id }}
           </span>
-          <span class="hidden sm:inline">{{ s.label }}</span>
+          <!-- Di HP hanya label langkah aktif yang tampil supaya tidak berdesakan. -->
+          <span class="whitespace-nowrap" :class="step === s.id ? 'inline' : 'hidden sm:inline'">{{ s.label }}</span>
         </div>
       </div>
 
@@ -331,7 +332,21 @@ const adminWhatsAppLink = computed(() => {
           </select>
         </div>
 
-        <div v-if="selectedItem">
+        <!-- Barang yang hanya bisa dipinjam ATAU disewa: cukup tampilkan keterangannya. -->
+        <div
+          v-if="selectedItem && selectedItem.service_mode !== 'both'"
+          class="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm"
+        >
+          <span class="text-slate-500">Jenis layanan</span>
+          <span class="font-semibold text-slate-900">
+            <template v-if="selectedItem.service_mode === 'rent'">
+              Sewa · {{ formatCurrency(selectedItem.price) }} / hari
+            </template>
+            <template v-else>Pinjam gratis</template>
+          </span>
+        </div>
+
+        <div v-else-if="selectedItem">
           <label class="mb-1.5 block text-sm font-medium text-slate-700">Jenis Layanan</label>
           <div class="grid grid-cols-2 gap-2.5">
             <button
