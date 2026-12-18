@@ -104,7 +104,7 @@ async function submitChangePassword() {
 
     <!-- Sidebar -->
     <aside
-      class="print:hidden fixed inset-y-0 left-0 z-50 flex flex-col border-r border-slate-200 bg-white transition-all duration-200 lg:static"
+      class="print:hidden fixed inset-y-0 left-0 z-50 flex flex-col border-r border-white/60 bg-white/85 backdrop-blur-md transition-all duration-200 lg:static"
       :class="[
         collapsed ? 'lg:w-20' : 'lg:w-64',
         mobileMenuOpen ? 'w-64 translate-x-0' : '-translate-x-full lg:translate-x-0',
@@ -169,8 +169,8 @@ async function submitChangePassword() {
     </aside>
 
     <!-- Main Area -->
-    <div class="flex min-w-0 flex-1 flex-col bg-cream/85 backdrop-blur-sm">
-      <header class="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+    <div class="flex min-w-0 flex-1 flex-col">
+      <header class="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-white/60 bg-white/80 px-4 backdrop-blur-md sm:px-6">
         <div class="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -208,7 +208,6 @@ async function submitChangePassword() {
     <BaseModal
       :open="passwordModalOpen"
       title="Ganti Password Akun"
-      subtitle="Gunakan password minimal 6 karakter agar akun tetap aman."
       max-width="max-w-md"
       @close="passwordModalOpen = false"
     >

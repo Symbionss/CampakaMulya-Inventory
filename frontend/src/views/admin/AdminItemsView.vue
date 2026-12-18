@@ -197,7 +197,6 @@ async function confirmDelete() {
     <EmptyState
       v-else-if="filteredItems.length === 0"
       title="Belum ada data barang"
-      description="Tambahkan barang inventaris desa agar dapat dipinjam atau disewa warga."
     >
       <template #action>
         <BaseButton @click="openCreate">Tambah Barang Pertama</BaseButton>

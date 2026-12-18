@@ -244,7 +244,6 @@ function openPreview(title, url) {
       <EmptyState
         v-if="filteredBorrowings.length === 0"
         title="Tidak ada data peminjaman"
-        description="Pengajuan pinjam atau sewa warga akan muncul di sini."
       />
 
       <div v-else class="space-y-3">
@@ -352,7 +351,6 @@ function openPreview(title, url) {
       <EmptyState
         v-if="filteredReturns.length === 0"
         title="Belum ada pengajuan pengembalian publik"
-        description="Pengembalian yang diajukan warga lewat portal akan tampil di sini."
       />
 
       <div v-else class="space-y-3">
@@ -416,7 +414,7 @@ function openPreview(title, url) {
     <BaseModal :open="rejectModal.open" title="Tolak Pengajuan" max-width="max-w-md" @close="rejectModal.open = false">
       <form class="space-y-4" @submit.prevent="submitReject">
         <p class="text-sm text-slate-600">
-          Berikan alasan penolakan untuk <strong>{{ rejectModal.borrowing?.borrower_name }}</strong> agar mudah dipahami.
+          Alasan penolakan untuk <strong>{{ rejectModal.borrowing?.borrower_name }}</strong>
         </p>
         <textarea
           v-model="rejectModal.notes"

@@ -129,7 +129,6 @@ onMounted(async () => {
 
       <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="text-base font-bold text-slate-900">Aksi Cepat Petugas</h2>
-        <p class="mt-1 text-xs text-slate-500">Pilih tugas yang paling sering dilakukan.</p>
 
         <div class="mt-4 space-y-2.5">
           <RouterLink

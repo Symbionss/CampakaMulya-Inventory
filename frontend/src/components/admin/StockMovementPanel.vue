@@ -118,9 +118,6 @@ async function handleSubmit() {
           <h2 class="text-base font-bold text-slate-900">
             {{ isStockIn ? 'Catat Barang Masuk' : 'Catat Barang Keluar' }}
           </h2>
-          <p class="text-xs text-slate-500">
-            {{ isStockIn ? 'Menambah jumlah stok inventaris' : 'Mengurangi stok inventaris desa' }}
-          </p>
         </div>
       </div>
 
@@ -187,7 +184,6 @@ async function handleSubmit() {
           <h2 class="text-base font-bold text-slate-900">
             {{ isStockIn ? 'Riwayat Barang Masuk' : 'Riwayat Barang Keluar' }}
           </h2>
-          <p class="text-xs text-slate-500">50 catatan transaksi terbaru</p>
         </div>
         <BaseButton size="sm" variant="outline" @click="loadData">Muat Ulang</BaseButton>
       </div>
@@ -200,7 +196,6 @@ async function handleSubmit() {
         v-else-if="transactions.length === 0"
         class="mt-4"
         title="Belum ada riwayat transaksi"
-        description="Transaksi yang dicatat akan muncul pada daftar ini."
       />
 
       <div v-else class="mt-4 overflow-x-auto">

@@ -58,7 +58,6 @@ function monthLabel(value) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-base font-bold text-slate-900">Grafik Aktivitas 6 Bulan Terakhir</h2>
-            <p class="text-xs text-slate-500">Perbandingan barang masuk, barang keluar, dan pengajuan warga.</p>
           </div>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium">
             <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded bg-emerald-500" /> Barang Masuk</span>
@@ -99,7 +98,6 @@ function monthLabel(value) {
       <!-- Distribusi Kategori -->
       <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 class="text-base font-bold text-slate-900">Sebaran Stok per Kategori</h2>
-        <p class="text-xs text-slate-500">Jumlah jenis barang dan total unit tersedia pada setiap kategori.</p>
 
         <div class="mt-5 space-y-4">
           <div v-for="cat in summary.category_counts" :key="cat.category" class="space-y-1.5">

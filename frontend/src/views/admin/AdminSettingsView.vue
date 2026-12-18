@@ -96,7 +96,6 @@ async function saveSettings() {
         <QrCode class="h-5 w-5 text-emerald-600" />
         <div>
           <h2 class="text-base font-bold text-slate-900">Pembayaran QRIS Sewa Barang</h2>
-          <p class="text-xs text-slate-500">Ditampilkan kepada warga saat menyewa barang desa.</p>
         </div>
       </div>
 
@@ -131,7 +130,6 @@ async function saveSettings() {
           <MessageCircle class="h-5 w-5 text-emerald-600" />
           <div>
             <h2 class="text-base font-bold text-slate-900">Notifikasi WhatsApp Admin</h2>
-            <p class="text-xs text-slate-500">Kirim pemberitahuan otomatis saat warga mengajukan peminjaman/sewa.</p>
           </div>
         </div>
 
