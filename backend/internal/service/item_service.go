@@ -25,6 +25,8 @@ type ItemInput struct {
 	Price       float64
 	ServiceMode string
 	ImageURL    *string
+	// RemoveImage menghapus foto lama saat edit (diabaikan jika ada foto baru).
+	RemoveImage bool
 }
 
 type ItemService struct {
@@ -90,7 +92,10 @@ func (s *ItemService) Update(ctx context.Context, id int64, input ItemInput) (*m
 		return nil, err
 	}
 	normalized.ID = id
-	if normalized.ImageURL == nil {
+	// Stok tidak diubah lewat edit data barang: perubahan stok wajib lewat
+	// Barang Masuk/Keluar supaya selalu tercatat di riwayat transaksi.
+	normalized.Stock = existing.Stock
+	if normalized.ImageURL == nil && !input.RemoveImage {
 		normalized.ImageURL = existing.ImageURL
 	}
 
@@ -102,7 +107,7 @@ func (s *ItemService) Update(ctx context.Context, id int64, input ItemInput) (*m
 		return nil, apperror.Internal("Gagal memperbarui data barang.", err)
 	}
 
-	if existing.ImageURL != nil && updated.ImageURL != nil && *existing.ImageURL != *updated.ImageURL {
+	if existing.ImageURL != nil && (updated.ImageURL == nil || *existing.ImageURL != *updated.ImageURL) {
 		upload.DeleteByURL(s.uploadDir, *existing.ImageURL)
 	}
 	return updated, nil
@@ -174,8 +179,12 @@ func normalizeAndValidateItem(input ItemInput) (*models.Item, error) {
 	if input.MinStock < 0 {
 		return nil, apperror.Validation("Stok minimum tidak boleh kurang dari 0.")
 	}
-	if input.Price < 0 {
-		return nil, apperror.Validation("Harga sewa tidak boleh kurang dari 0.")
+	price := input.Price
+	if mode == "borrow" {
+		// Barang pinjam gratis tidak punya tarif.
+		price = 0
+	} else if price <= 0 {
+		return nil, apperror.Validation("Harga sewa per hari wajib diisi untuk barang yang bisa disewa.")
 	}
 
 	return &models.Item{
@@ -186,7 +195,7 @@ func normalizeAndValidateItem(input ItemInput) (*models.Item, error) {
 		MinStock:    input.MinStock,
 		Condition:   condition,
 		Location:    location,
-		Price:       input.Price,
+		Price:       price,
 		ImageURL:    input.ImageURL,
 		ServiceMode: mode,
 	}, nil

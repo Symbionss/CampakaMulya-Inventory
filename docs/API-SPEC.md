@@ -361,7 +361,7 @@ Admin (dengan JWT) boleh mengosongkan `phone` untuk melihat semua pengajuan, ata
 | `min_stock` | integer | Tidak | Batas stok menipis (`>= 0`, default `0`) |
 | `condition` | string | Tidak | Default `'Baik'` |
 | `location` | string | Tidak | Lokasi penyimpanan |
-| `price` | number | Tidak | Harga sewa/hari (`>= 0`, default `0`) |
+| `price` | number | Tidak | Harga sewa/hari. Wajib `> 0` jika `service_mode` `'rent'`/`'both'`; selalu `0` untuk `'borrow'` |
 | `service_mode` | string | Ya | `'borrow'`, `'rent'`, atau `'both'` |
 | `image` | file | Tidak | Foto barang (JPG/PNG/WEBP) |
 
@@ -370,7 +370,12 @@ Admin (dengan JWT) boleh mengosongkan `phone` untuk melihat semua pengajuan, ata
 #### Ubah Barang
 `PUT /api/items/:id`
 
-Field sama dengan `POST /api/items`. Jika file `image` baru diupload, file lama pada `uploads/items/` dapat dibersihkan setelah pembaruan berhasil.
+Field sama dengan `POST /api/items`, dengan perbedaan:
+
+- `stock` **diabaikan**. Stok hanya berubah lewat Barang Masuk/Keluar, peminjaman, dan pengembalian supaya setiap perubahan tercatat di riwayat transaksi.
+- `remove_image` (boolean, opsional): `true` untuk menghapus foto barang. Diabaikan jika file `image` baru ikut dikirim.
+
+Jika foto diganti atau dihapus, file lama pada `uploads/items/` dibersihkan setelah pembaruan berhasil.
 
 **Response `200 OK`**: Objek `item` terbaru.
 

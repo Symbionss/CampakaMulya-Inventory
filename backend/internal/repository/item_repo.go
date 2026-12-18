@@ -157,14 +157,16 @@ func (r *ItemRepository) Create(ctx context.Context, db database.DBTX, item *mod
 func (r *ItemRepository) Update(ctx context.Context, db database.DBTX, item *models.Item) (*models.Item, error) {
 	query := fmt.Sprintf(`
 		UPDATE items
-		SET name = $1, code = $2, category = $3, stock = $4, min_stock = $5,
-		    condition = $6, location = $7, price = $8, image_url = $9, service_mode = $10
-		WHERE id = $11
+		SET name = $1, code = $2, category = $3, min_stock = $4,
+		    condition = $5, location = $6, price = $7, image_url = $8, service_mode = $9
+		WHERE id = $10
 		RETURNING %s`, itemColumns)
 
+	// Kolom stock sengaja tidak ikut diubah: stok hanya berubah lewat transaksi
+	// (barang masuk/keluar, peminjaman, pengembalian) agar tidak tertimpa nilai lama.
 	updated, err := scanItem(db.QueryRow(
 		ctx, query,
-		item.Name, item.Code, item.Category, item.Stock, item.MinStock,
+		item.Name, item.Code, item.Category, item.MinStock,
 		item.Condition, item.Location, item.Price, item.ImageURL, item.ServiceMode,
 		item.ID,
 	))

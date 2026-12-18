@@ -35,6 +35,7 @@ type itemJSONRequest struct {
 	Location    string  `json:"location"`
 	Price       float64 `json:"price"`
 	ServiceMode string  `json:"service_mode"`
+	RemoveImage bool    `json:"remove_image"`
 }
 
 func (h *ItemHandler) List(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +171,7 @@ func (h *ItemHandler) parseItemInput(w http.ResponseWriter, r *http.Request) (se
 			Price:       price,
 			ServiceMode: r.FormValue("service_mode"),
 			ImageURL:    imageURL,
+			RemoveImage: r.FormValue("remove_image") == "true",
 		}, nil
 	}
 
@@ -188,6 +190,7 @@ func (h *ItemHandler) parseItemInput(w http.ResponseWriter, r *http.Request) (se
 		Location:    req.Location,
 		Price:       req.Price,
 		ServiceMode: req.ServiceMode,
+		RemoveImage: req.RemoveImage,
 	}, nil
 }
 
