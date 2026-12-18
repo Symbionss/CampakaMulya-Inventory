@@ -15,7 +15,7 @@ const toast = useToastStore()
 const username = ref('')
 const password = ref('')
 const loading = ref(false)
-const errorMessage = ref('')
+const errorMessage = ref(route.query.expired ? 'Sesi Anda telah berakhir. Silakan login kembali.' : '')
 
 async function handleSubmit() {
   errorMessage.value = ''

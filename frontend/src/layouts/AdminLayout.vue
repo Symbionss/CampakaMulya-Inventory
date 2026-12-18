@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   LayoutDashboard,
@@ -20,6 +20,7 @@ import {
   Leaf,
 } from 'lucide-vue-next'
 import api from '@/services/api'
+import { IDLE_TIMEOUT_MS } from '@/services/session'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -65,6 +66,31 @@ function handleLogout() {
   toast.info('Anda telah keluar dari panel admin.')
   router.push('/login')
 }
+
+// Keluar otomatis bila panel admin dibiarkan tanpa aktivitas.
+const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart']
+let idleTimer = null
+
+function handleIdleTimeout() {
+  auth.logout()
+  toast.info('Sesi berakhir karena tidak ada aktivitas. Silakan login kembali.')
+  router.push({ name: 'login', query: { redirect: route.fullPath } })
+}
+
+function resetIdleTimer() {
+  clearTimeout(idleTimer)
+  idleTimer = setTimeout(handleIdleTimeout, IDLE_TIMEOUT_MS)
+}
+
+onMounted(() => {
+  ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, resetIdleTimer, { passive: true }))
+  resetIdleTimer()
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(idleTimer)
+  ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, resetIdleTimer))
+})
 
 async function submitChangePassword() {
   if (pwForm.value.new_password.length < 6) {

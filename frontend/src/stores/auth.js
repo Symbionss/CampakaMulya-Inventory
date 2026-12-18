@@ -1,37 +1,49 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import api from '@/services/api'
+import { TOKEN_KEY, USER_KEY, clearStoredSession, isTokenExpired } from '@/services/session'
 
-const TOKEN_KEY = 'campakamulya_token'
-const USER_KEY = 'campakamulya_user'
-
+// Sesi disimpan di sessionStorage: otomatis hilang saat tab/browser ditutup,
+// sehingga komputer bersama di kantor desa tidak langsung masuk panel admin.
 function loadStoredUser() {
   try {
-    const raw = localStorage.getItem(USER_KEY)
+    const raw = sessionStorage.getItem(USER_KEY)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
   }
 }
 
-export const useAuthStore = defineStore('auth', () => {
-  const token = ref(localStorage.getItem(TOKEN_KEY) || '')
-  const user = ref(loadStoredUser())
+function loadStoredToken() {
+  const stored = sessionStorage.getItem(TOKEN_KEY) || ''
+  if (stored && isTokenExpired(stored)) {
+    clearStoredSession()
+    return ''
+  }
+  return stored
+}
 
-  const isAuthenticated = computed(() => Boolean(token.value))
+export const useAuthStore = defineStore('auth', () => {
+  const token = ref(loadStoredToken())
+  const user = ref(token.value ? loadStoredUser() : null)
+  // Token baru dianggap sah setelah dicek ke server sekali per sesi halaman.
+  const verified = ref(false)
+
+  const isAuthenticated = computed(() => Boolean(token.value) && !isTokenExpired(token.value))
 
   function setSession(newToken, newUser) {
     token.value = newToken
     user.value = newUser
-    localStorage.setItem(TOKEN_KEY, newToken)
-    localStorage.setItem(USER_KEY, JSON.stringify(newUser))
+    verified.value = true
+    sessionStorage.setItem(TOKEN_KEY, newToken)
+    sessionStorage.setItem(USER_KEY, JSON.stringify(newUser))
   }
 
   function logout() {
     token.value = ''
     user.value = null
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(USER_KEY)
+    verified.value = false
+    clearStoredSession()
   }
 
   async function login(credentials) {
@@ -44,8 +56,25 @@ export const useAuthStore = defineStore('auth', () => {
     if (!token.value) return null
     const { data } = await api.get('/auth/me')
     user.value = data.data
-    localStorage.setItem(USER_KEY, JSON.stringify(data.data))
+    sessionStorage.setItem(USER_KEY, JSON.stringify(data.data))
     return data.data
+  }
+
+  // Pastikan token masih diterima server (belum kedaluwarsa, akun masih ada).
+  async function verifySession() {
+    if (!isAuthenticated.value) {
+      logout()
+      return false
+    }
+    if (verified.value) return true
+    try {
+      await fetchMe()
+      verified.value = true
+      return true
+    } catch {
+      logout()
+      return false
+    }
   }
 
   return {
@@ -56,5 +85,6 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     login,
     fetchMe,
+    verifySession,
   }
 })

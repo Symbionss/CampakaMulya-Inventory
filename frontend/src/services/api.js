@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearStoredSession, getStoredToken } from '@/services/session'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -6,7 +7,7 @@ const api = axios.create({
 })
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('campakamulya_token')
+  const token = getStoredToken()
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
@@ -17,9 +18,14 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     const status = error.response?.status
-    if (status === 401) {
-      localStorage.removeItem('campakamulya_token')
-      localStorage.removeItem('campakamulya_user')
+    const isLoginRequest = error.config?.url?.includes('/auth/login')
+    if (status === 401 && !isLoginRequest) {
+      clearStoredSession()
+      // Sesi ditolak server: kembali ke halaman login (muat ulang agar state ikut bersih).
+      if (window.location.pathname.startsWith('/admin')) {
+        const redirect = encodeURIComponent(window.location.pathname + window.location.search)
+        window.location.assign(`/login?redirect=${redirect}&expired=1`)
+      }
     }
 
     const friendlyMessage =

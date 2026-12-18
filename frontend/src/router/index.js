@@ -94,14 +94,18 @@ const router = createRouter({
   routes,
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
 
-  if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    return { name: 'login', query: { redirect: to.fullPath } }
+  if (to.matched.some((r) => r.meta.requiresAuth)) {
+    // Jangan hanya percaya token di browser: cek dulu ke server.
+    const valid = await auth.verifySession()
+    if (!valid) {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
   }
 
-  if (to.meta.guestOnly && auth.isAuthenticated) {
+  if (to.meta.guestOnly && auth.isAuthenticated && (await auth.verifySession())) {
     return { name: 'admin-dashboard' }
   }
 
