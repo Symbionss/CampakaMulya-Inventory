@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -15,6 +16,9 @@ import (
 	"inventory-campakamulya/backend/internal/repository"
 	"inventory-campakamulya/backend/pkg/apperror"
 )
+
+// File migrasi membuat trigger tanpa IF NOT EXISTS, jadi cukup dijalankan sekali per proses uji.
+var migrateTestDBOnce sync.Once
 
 func setupIntegrationDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -37,15 +41,17 @@ func setupIntegrationDB(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("gagal menemukan file migrasi di %s: %v", migrationsDir, err)
 	}
 	sort.Strings(entries)
-	for _, f := range entries {
-		sqlBytes, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatalf("gagal membaca migrasi %s: %v", f, err)
+	migrateTestDBOnce.Do(func() {
+		for _, f := range entries {
+			sqlBytes, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatalf("gagal membaca migrasi %s: %v", f, err)
+			}
+			if _, err := pool.Exec(ctx, string(sqlBytes)); err != nil {
+				t.Fatalf("gagal menjalankan migrasi %s: %v", f, err)
+			}
 		}
-		if _, err := pool.Exec(ctx, string(sqlBytes)); err != nil {
-			t.Fatalf("gagal menjalankan migrasi %s: %v", f, err)
-		}
-	}
+	})
 
 	// Bersihkan seluruh tabel sebelum uji integrasi.
 	if _, err := pool.Exec(ctx, `TRUNCATE TABLE public_returns, borrowings, transactions, items, users, public_config RESTART IDENTITY CASCADE`); err != nil {
@@ -80,7 +86,7 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 	configRepo := repository.NewConfigRepository()
 
 	authSvc := NewAuthService(pool, userRepo, "test-jwt-secret", 24)
-	itemSvc := NewItemService(pool, itemRepo, t.TempDir())
+	itemSvc := NewItemService(pool, itemRepo, txRepo, t.TempDir())
 	txSvc := NewTransactionService(pool, txRepo, itemRepo)
 	borrowingSvc := NewBorrowingService(pool, borrowingRepo, itemRepo, txRepo, returnRepo, configRepo, NewWhatsAppService())
 	returnSvc := NewReturnService(pool, returnRepo, borrowingRepo, itemRepo, txRepo)
@@ -105,7 +111,7 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 		MinStock:    1,
 		Price:       50000,
 		ServiceMode: "rent",
-	})
+	}, loginRes.User.ID, loginRes.User.FullName)
 	if err != nil {
 		t.Fatalf("create item failed: %v", err)
 	}
@@ -133,7 +139,7 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 		BorrowerName:        "Siti Aminah",
 		BorrowerPhone:       "081298765432",
 		Quantity:            2,
-		RequestedBorrowDate: "2026-12-20",
+		RequestedBorrowDate: todayWIB(),
 		RentalDurationDays:  3,
 	})
 	if err != nil {
@@ -142,8 +148,16 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 	if borrowing.RentalTotalPrice != 300000 {
 		t.Fatalf("expected rental_total_price 300000, got %.2f", borrowing.RentalTotalPrice)
 	}
+	// Stok langsung berkurang selama pengajuan masih request.
+	afterRequestItem, _ := itemSvc.GetByID(ctx, item.ID)
+	if afterRequestItem.Stock != 2 {
+		t.Fatalf("expected stock 2 right after request, got %d", afterRequestItem.Stock)
+	}
+	if afterRequestItem.BorrowedQuantity != 2 {
+		t.Fatalf("expected borrowed_quantity 2 right after request, got %d", afterRequestItem.BorrowedQuantity)
+	}
 
-	// 4. Admin approve -> status borrowed, stok item berkurang jadi 2
+	// 4. Admin approve -> status borrowed, stok tidak dipotong dua kali (tetap 2)
 	approved, err := borrowingSvc.Approve(ctx, borrowing.ID, ApproveBorrowingInput{}, loginRes.User.ID, loginRes.User.FullName)
 	if err != nil || approved.Status != "borrowed" {
 		t.Fatalf("approve failed: %+v, err=%v", approved, err)
@@ -151,6 +165,9 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 	afterApproveItem, _ := itemSvc.GetByID(ctx, item.ID)
 	if afterApproveItem.Stock != 2 {
 		t.Fatalf("expected stock 2 after approve, got %d", afterApproveItem.Stock)
+	}
+	if afterApproveItem.BorrowedQuantity != 2 {
+		t.Fatalf("expected borrowed_quantity 2 after approve, got %d", afterApproveItem.BorrowedQuantity)
 	}
 
 	// 4b. Privasi: publik wajib memasukkan nomor HP dan hanya melihat data yang disamarkan.
@@ -173,12 +190,59 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 		t.Fatalf("expected admin to see full phone, got %+v err=%v", adminList, err)
 	}
 
+	// 4d. Pengajuan lain 1 unit lalu ditolak -> stok kembali.
+	rejectMe, err := borrowingSvc.Create(ctx, CreateBorrowingInput{
+		BorrowType:          "penyewaan",
+		ItemID:              item.ID,
+		BorrowerName:        "Budi",
+		BorrowerPhone:       "081211112222",
+		Quantity:            1,
+		RequestedBorrowDate: todayWIB(),
+		RentalDurationDays:  1,
+	})
+	if err != nil {
+		t.Fatalf("create second borrowing failed: %v", err)
+	}
+	if it, _ := itemSvc.GetByID(ctx, item.ID); it.Stock != 1 {
+		t.Fatalf("expected stock 1 after second request, got %d", it.Stock)
+	}
+	if _, err := borrowingSvc.Reject(ctx, rejectMe.ID, "stok dipakai acara desa"); err != nil {
+		t.Fatalf("reject failed: %v", err)
+	}
+	if it, _ := itemSvc.GetByID(ctx, item.ID); it.Stock != 2 {
+		t.Fatalf("expected stock restored to 2 after reject, got %d", it.Stock)
+	} else if it.BorrowedQuantity != 2 {
+		t.Fatalf("expected borrowed_quantity 2 after reject, got %d", it.BorrowedQuantity)
+	}
+
 	// 4c. Pengembalian dengan nomor HP yang salah harus ditolak.
 	if _, err := borrowingSvc.RequestReturn(ctx, borrowing.ID, RequestReturnInput{
 		BorrowerPhone:     "081111111111",
 		ConditionOnReturn: "Baik",
 	}); err == nil {
 		t.Fatalf("expected request return with wrong phone to be rejected")
+	}
+
+	// 4e. Pengembalian mandiri dari nomor HP yang masih punya peminjaman aktif harus diblokir.
+	dup, err := returnSvc.Create(ctx, CreatePublicReturnInput{
+		ItemID:            &item.ID,
+		BorrowType:        "penyewaan",
+		ReturnerName:      "Siti Aminah",
+		ReturnerPhone:     "+62 812-9876-5432",
+		ConditionOnReturn: "Baik",
+	})
+	if err != nil {
+		t.Fatalf("create duplicate standalone return failed: %v", err)
+	}
+	_, err = returnSvc.Verify(ctx, dup.ID, VerifyPublicReturnInput{Approved: true, Quantity: 1}, loginRes.User.ID, loginRes.User.FullName)
+	if !errors.As(err, &appErr) || appErr.Code != "ACTIVE_BORROWING_EXISTS" {
+		t.Fatalf("expected ACTIVE_BORROWING_EXISTS, got %v", err)
+	}
+	if it, _ := itemSvc.GetByID(ctx, item.ID); it.Stock != 2 {
+		t.Fatalf("expected stock to stay 2 after blocked return, got %d", it.Stock)
+	}
+	if _, err := returnSvc.Verify(ctx, dup.ID, VerifyPublicReturnInput{Approved: false}, loginRes.User.ID, loginRes.User.FullName); err != nil {
+		t.Fatalf("rejecting duplicate standalone return should work: %v", err)
 	}
 
 	// 5. Warga ajukan pengembalian -> Admin verifikasi -> stok kembali jadi 4
@@ -202,6 +266,9 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 	if afterReturnItem.Stock != 4 {
 		t.Fatalf("expected stock restored to 4, got %d", afterReturnItem.Stock)
 	}
+	if afterReturnItem.BorrowedQuantity != 0 {
+		t.Fatalf("expected borrowed_quantity 0 after return, got %d", afterReturnItem.BorrowedQuantity)
+	}
 
 	// 6. Pengembalian publik mandiri -> verifikasi menambah stok
 	pr, err := returnSvc.Create(ctx, CreatePublicReturnInput{
@@ -220,5 +287,24 @@ func TestPostgresEndToEndInventoryAndBorrowingFlow(t *testing.T) {
 	finalItem, _ := itemSvc.GetByID(ctx, item.ID)
 	if finalItem.Stock != 5 {
 		t.Fatalf("expected stock 5 after standalone return verify, got %d", finalItem.Stock)
+	}
+
+	// 7. Semua unit sudah kembali: pengembalian mandiri berikutnya tidak boleh menambah stok lagi.
+	extra, err := returnSvc.Create(ctx, CreatePublicReturnInput{
+		ItemID:            &item.ID,
+		BorrowType:        "penyewaan",
+		ReturnerName:      "Siti Aminah",
+		ReturnerPhone:     "0081298765432",
+		ConditionOnReturn: "Baik",
+	})
+	if err != nil {
+		t.Fatalf("create extra standalone return failed: %v", err)
+	}
+	_, err = returnSvc.Verify(ctx, extra.ID, VerifyPublicReturnInput{Approved: true, Quantity: 1}, loginRes.User.ID, loginRes.User.FullName)
+	if !errors.As(err, &appErr) || appErr.Code != "RETURN_EXCEEDS_OUTSTANDING" {
+		t.Fatalf("expected RETURN_EXCEEDS_OUTSTANDING, got %v", err)
+	}
+	if it, _ := itemSvc.GetByID(ctx, item.ID); it.Stock != 5 {
+		t.Fatalf("expected stock to stay 5 after blocked return, got %d", it.Stock)
 	}
 }

@@ -19,7 +19,8 @@ services:
       timeout: 5s
       retries: 5
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Hanya bisa diakses dari komputer/server ini, tidak dari jaringan luar.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
 
   backend:
     build:
@@ -37,13 +38,17 @@ services:
       JWT_EXPIRY_HOURS: ${JWT_EXPIRY_HOURS:-24}
       UPLOAD_DIR: /app/uploads
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+      PENDING_EXPIRY_DAYS: ${PENDING_EXPIRY_DAYS:-3}
+      MAX_PENDING_PER_PHONE: ${MAX_PENDING_PER_PHONE:-5}
+      MAX_DAILY_REQUESTS_PER_PHONE: ${MAX_DAILY_REQUESTS_PER_PHONE:-10}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80}
       RUN_SEED: ${RUN_SEED:-true}
       TZ: Asia/Jakarta
     volumes:
       - backend_uploads:/app/uploads
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      # Pengunjung masuk lewat Nginx (frontend); port ini hanya untuk development lokal.
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
 
   frontend:
     build:

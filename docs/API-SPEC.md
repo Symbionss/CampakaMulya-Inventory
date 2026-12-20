@@ -112,7 +112,7 @@ Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend 
 **Query Parameters (Opsional)**:
 - `search` (string): Cari berdasarkan nama atau kode barang
 - `category` (string): Filter kategori
-- `service_mode` (`all` | `borrow` | `rent` | `both`)
+- `service_mode` (`all` | `borrow` | `rent`)
 - `available_only` (`true` | `false`): Jika `true`, hanya tampilkan `stock > 0`
 - `page` (int, default `1`), `limit` (int, default `50`)
 
@@ -134,6 +134,7 @@ Dokumen ini mendefinisikan kontrak REST API antara Frontend (Vue 3) dan Backend 
       "price": 75000,
       "image_url": "/uploads/items/tenda.jpg",
       "service_mode": "rent",
+      "borrowed_quantity": 0,
       "created_at": "2026-12-11T08:00:00Z",
       "updated_at": "2026-12-11T08:00:00Z"
     }
@@ -232,17 +233,19 @@ Admin (dengan JWT) boleh mengosongkan `phone` untuk melihat semua pengajuan, ata
 | `borrower_phone` | string | Ya | Nomor HP/WhatsApp aktif |
 | `borrower_address` | string | Tidak | Alamat lengkap (RT/RW/Dusun) |
 | `quantity` | integer | Ya | Minimal `1`, tidak boleh melebihi `items.stock` |
-| `requested_borrow_date` | string | Ya | Format `YYYY-MM-DD` |
+| `requested_borrow_date` | string | Ya | Format `YYYY-MM-DD`, tidak boleh sebelum hari ini (WIB) |
 | `duration_days` | integer | Kondisional | Wajib jika `borrow_type = 'peminjaman'` (`>= 1`) |
 | `rental_duration_days` | integer | Kondisional | Wajib jika `borrow_type = 'penyewaan'` (`>= 1`) |
 | `notes` | string | Tidak | Keperluan peminjaman/sewa |
 | `payment_proof` | file | Tidak | Bukti bayar QRIS (JPG/PNG/WEBP, maks `MAX_UPLOAD_MB`) |
 
 **Aturan Bisnis**:
-1. Validasi kesesuaian `borrow_type` terhadap `items.service_mode` (`borrow` ↔ `peminjaman`, `rent` ↔ `penyewaan`, `both` ↔ keduanya).
+1. Validasi kesesuaian `borrow_type` terhadap `items.service_mode` (`borrow` ↔ `peminjaman`, `rent` ↔ `penyewaan`). Satu barang hanya punya satu layanan.
 2. Hitung `rental_total_price` di server (`items.price * quantity * rental_duration_days` untuk `penyewaan`, `0` untuk `peminjaman`).
-3. Simpan data dengan `status = 'pending'` (stok belum dikurangi sampai disetujui admin).
+3. Simpan data dengan `status = 'pending'` dan **langsung kurangi stok** (`stock_reserved = true`), supaya barang yang masih berupa request tidak bisa diajukan orang lain melebihi stok. Jika pengajuan ditolak, stok dikembalikan; saat disetujui stok tidak dipotong lagi.
 4. Kirim notifikasi WhatsApp ke `admin_whatsapp_number` (kegagalan gateway WA tidak menggagalkan pengajuan; status dicatat di `whatsapp_status` & `whatsapp_response`).
+5. Per nomor HP maksimal `MAX_PENDING_PER_PHONE` (5) pengajuan pending dan `MAX_DAILY_REQUESTS_PER_PHONE` (10) pengajuan per 24 jam. Lebih dari itu ditolak `429 REQUEST_LIMIT_REACHED`.
+6. Pengajuan yang tetap `pending` lebih dari `PENDING_EXPIRY_DAYS` (3) hari otomatis menjadi `cancelled` dan stoknya kembali (diperiksa tiap jam). Sewa yang sudah mengunggah bukti bayar tidak dibatalkan otomatis.
 
 **Response `201 Created`**: Objek `borrowing` yang baru dibuat.
 
@@ -357,12 +360,12 @@ Admin (dengan JWT) boleh mengosongkan `phone` untuk melihat semua pengajuan, ata
 | `name` | string | Ya | Nama barang |
 | `code` | string | Ya | Kode unik barang (contoh: `INV-CMG-009`) |
 | `category` | string | Ya | Kategori barang |
-| `stock` | integer | Ya | Stok awal (`>= 0`) |
+| `stock` | integer | Ya | Stok awal (`>= 0`); jika `> 0` otomatis tercatat sebagai transaksi `in` "Stok awal barang baru" |
 | `min_stock` | integer | Tidak | Batas stok menipis (`>= 0`, default `0`) |
 | `condition` | string | Tidak | Default `'Baik'` |
 | `location` | string | Tidak | Lokasi penyimpanan |
-| `price` | number | Tidak | Harga sewa/hari. Wajib `> 0` jika `service_mode` `'rent'`/`'both'`; selalu `0` untuk `'borrow'` |
-| `service_mode` | string | Ya | `'borrow'`, `'rent'`, atau `'both'` |
+| `price` | number | Tidak | Harga sewa/hari. Wajib `> 0` jika `service_mode` `'rent'`; selalu `0` untuk `'borrow'` |
+| `service_mode` | string | Ya | `'borrow'` (pinjam) atau `'rent'` (sewa) |
 | `image` | file | Tidak | Foto barang (JPG/PNG/WEBP) |
 
 **Response `201 Created`**: Objek `item` yang baru dibuat.
@@ -446,8 +449,8 @@ Jika foto diganti atau dihapus, file lama pada `uploads/items/` dibersihkan sete
 **Efek Transaksional (`BEGIN ... SELECT FOR UPDATE ... COMMIT`)**:
 1. Pastikan `borrowing.status == 'pending'`.
 2. Kunci baris `items` terkait; jika `items.stock < borrowing.quantity`, kembalikan `409 INSUFFICIENT_STOCK`.
-3. Kurangi `items.stock -= borrowing.quantity`.
-4. Update `borrowing.status = 'borrowed'`, `approved_at = NOW()`, `borrow_date`, dan hitung ulang `expected_return`. Jika `penyewaan`, set `payment_status = 'verified'`.
+3. Kurangi `items.stock -= borrowing.quantity` hanya jika stok belum dipotong saat pengajuan dibuat (`stock_reserved = false`).
+4. Update `borrowing.status = 'borrowed'`, `approved_at = NOW()`, `borrow_date` (jika tidak dikirim: `requested_borrow_date`, atau hari ini bila tanggal itu sudah lewat), dan hitung ulang `expected_return`. Jika `penyewaan`, set `payment_status = 'verified'`.
 5. Catat transaksi `out` di tabel `transactions` sebagai audit trail.
 
 **Response `200 OK`**: Objek `borrowing` terbaru.
@@ -525,6 +528,7 @@ Jika foto diganti atau dihapus, file lama pada `uploads/items/` dibersihkan sete
 - Pastikan `public_returns.status == 'pending'`.
 - Jika terhubung ke `borrowing_id`: jalankan alur sinkronisasi yang sama dengan `POST /api/borrowings/:id/verify-return`.
 - Jika pengembalian mandiri (`borrowing_id == null`) dan `approved = true`: jika `item_id` tersedia dan `quantity > 0`, tambahkan `items.stock += quantity` dan catat transaksi `in`.
+- Pengembalian mandiri ditolak (`409`) agar stok tidak bertambah dua kali, jika nomor HP masih punya peminjaman aktif untuk barang itu (`ACTIVE_BORROWING_EXISTS`) atau `quantity` melebihi unit yang tercatat sedang keluar (`RETURN_EXCEEDS_OUTSTANDING`).
 
 **Response `200 OK`**: Objek `public_return` terbaru.
 

@@ -221,6 +221,14 @@ func migrateItems(ctx context.Context, oldPool *pgxpool.Pool, tx pgx.Tx, uploadD
 		if err := rows.Scan(&id, &name, &code, &category, &stock, &minStock, &condition, &location, &price, &imageRaw, &serviceMode, &createdAt, &updatedAt); err != nil {
 			return err
 		}
+		// Data lama bisa berisi 'both'; sekarang satu barang hanya pinjam ATAU sewa.
+		if serviceMode != "borrow" && serviceMode != "rent" {
+			if price > 0 {
+				serviceMode = "rent"
+			} else {
+				serviceMode = "borrow"
+			}
+		}
 		imageURL, err := ExtractBase64ImageToFile(imageRaw, uploadDir, "items")
 		if err != nil {
 			log.Printf("[WARN] Item #%d gambar gagal dikonversi: %v", id, err)

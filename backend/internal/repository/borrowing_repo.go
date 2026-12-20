@@ -178,6 +178,72 @@ func (r *BorrowingRepository) Create(ctx context.Context, db database.DBTX, b *m
 	))
 }
 
+// FindActiveIDByPhoneAndItem mencari peminjaman yang masih berjalan untuk barang dan nomor HP
+// (sudah dinormalisasi) tertentu. Mengembalikan 0 jika tidak ada.
+func (r *BorrowingRepository) FindActiveIDByPhoneAndItem(ctx context.Context, db database.DBTX, phone string, itemID int64) (int64, error) {
+	query := fmt.Sprintf(`
+		SELECT id FROM borrowings
+		WHERE item_id = $1 AND status IN ('approved', 'borrowed') AND %s = $2
+		ORDER BY id ASC LIMIT 1`, normalizedPhoneSQL)
+	var id int64
+	err := db.QueryRow(ctx, query, itemID, phone).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
+// LockAndCountByPhone mengantrekan pengajuan dari nomor HP yang sama (sampai transaksi selesai), lalu
+// menghitung pengajuan yang masih pending dan yang dibuat dalam 24 jam terakhir.
+func (r *BorrowingRepository) LockAndCountByPhone(ctx context.Context, db database.DBTX, phone string) (pending, recent int, err error) {
+	if _, err = db.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "borrowing-phone:"+phone); err != nil {
+		return 0, 0, err
+	}
+	query := fmt.Sprintf(`
+		SELECT COUNT(*) FILTER (WHERE status = 'pending'),
+		       COUNT(*) FILTER (WHERE submitted_at > NOW() - INTERVAL '24 hours')
+		FROM borrowings WHERE %s = $1`, normalizedPhoneSQL)
+	err = db.QueryRow(ctx, query, phone).Scan(&pending, &recent)
+	return pending, recent, err
+}
+
+// ListExpiredPendingIDs mengambil pengajuan pending yang lebih tua dari sekian hari dan belum dibayar.
+func (r *BorrowingRepository) ListExpiredPendingIDs(ctx context.Context, db database.DBTX, days int) ([]int64, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id FROM borrowings
+		WHERE status = 'pending' AND payment_status <> 'paid'
+		  AND submitted_at < NOW() - make_interval(days => $1)
+		ORDER BY id ASC`, days)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[int64])
+}
+
+// CancelPending menandai pengajuan batal dan menambahkan alasannya di bawah catatan warga.
+func (r *BorrowingRepository) CancelPending(ctx context.Context, db database.DBTX, id int64, note, paymentStatus string) error {
+	_, err := db.Exec(ctx, `
+		UPDATE borrowings
+		SET status = 'cancelled',
+		    payment_status = $3,
+		    notes = CASE WHEN notes = '' THEN $2 ELSE notes || E'\n' || $2 END
+		WHERE id = $1`, id, note, paymentStatus)
+	return err
+}
+
+// SetStockReserved menandai apakah stok barang untuk pengajuan ini sudah dipotong.
+func (r *BorrowingRepository) SetStockReserved(ctx context.Context, db database.DBTX, id int64, reserved bool) error {
+	_, err := db.Exec(ctx, `UPDATE borrowings SET stock_reserved = $2 WHERE id = $1`, id, reserved)
+	return err
+}
+
+// IsStockReserved mengembalikan true jika stok sudah dipotong saat pengajuan dibuat.
+func (r *BorrowingRepository) IsStockReserved(ctx context.Context, db database.DBTX, id int64) (bool, error) {
+	var reserved bool
+	err := db.QueryRow(ctx, `SELECT stock_reserved FROM borrowings WHERE id = $1`, id).Scan(&reserved)
+	return reserved, err
+}
+
 func (r *BorrowingRepository) UpdateWhatsAppResult(ctx context.Context, db database.DBTX, id int64, status, resp string) error {
 	const query = `UPDATE borrowings SET whatsapp_status = $1, whatsapp_response = $2 WHERE id = $3`
 	_, err := db.Exec(ctx, query, status, resp, id)

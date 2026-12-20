@@ -20,6 +20,10 @@ type Config struct {
 	UploadDir          string
 	MaxUploadMB        int64
 	CORSAllowedOrigins []string
+	// Batas pengajuan warga; 0 menonaktifkan.
+	PendingExpiryDays  int
+	MaxPendingPerPhone int
+	MaxDailyPerPhone   int
 }
 
 // Load membaca variabel lingkungan dari .env (jika ada) dan OS environment.
@@ -68,6 +72,9 @@ func Load() (*Config, error) {
 		UploadDir:          uploadDir,
 		MaxUploadMB:        maxUploadMB,
 		CORSAllowedOrigins: origins,
+		PendingExpiryDays:  getEnvInt("PENDING_EXPIRY_DAYS", 3),
+		MaxPendingPerPhone: getEnvInt("MAX_PENDING_PER_PHONE", 5),
+		MaxDailyPerPhone:   getEnvInt("MAX_DAILY_REQUESTS_PER_PHONE", 10),
 	}, nil
 }
 
@@ -81,6 +88,14 @@ func (c *Config) EnsureUploadDirs() error {
 		}
 	}
 	return nil
+}
+
+func getEnvInt(key string, fallback int) int {
+	val, err := strconv.Atoi(getEnv(key, strconv.Itoa(fallback)))
+	if err != nil || val < 0 {
+		return fallback
+	}
+	return val
 }
 
 func getEnv(key, fallback string) string {

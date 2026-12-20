@@ -14,8 +14,15 @@ func TestNormalizeItemPriceRules(t *testing.T) {
 	both := base
 	both.ServiceMode = "both"
 	both.Price = 5000
-	if item, err := normalizeAndValidateItem(both); err != nil || item.Price != 5000 {
-		t.Fatalf("barang pinjam & sewa dengan harga seharusnya diterima, got %v %v", item, err)
+	if _, err := normalizeAndValidateItem(both); err == nil {
+		t.Fatal("mode 'both' (pinjam & sewa) seharusnya ditolak: pilih pinjam atau sewa saja")
+	}
+
+	rentPriced := base
+	rentPriced.ServiceMode = "rent"
+	rentPriced.Price = 5000
+	if item, err := normalizeAndValidateItem(rentPriced); err != nil || item.Price != 5000 {
+		t.Fatalf("barang sewa dengan harga seharusnya diterima, got %v %v", item, err)
 	}
 
 	borrow := base

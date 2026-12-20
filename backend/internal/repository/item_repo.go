@@ -29,14 +29,18 @@ func NewItemRepository() *ItemRepository {
 
 const itemColumns = `
 	id, name, code, category, stock, min_stock, condition,
-	location, price, image_url, service_mode, created_at, updated_at`
+	location, price, image_url, service_mode, created_at, updated_at,
+	(SELECT COALESCE(SUM(b.quantity), 0) FROM borrowings b
+	 WHERE b.item_id = items.id
+	   AND (b.status IN ('approved', 'borrowed') OR (b.status = 'pending' AND b.stock_reserved))
+	) AS borrowed_quantity`
 
 func scanItem(row pgx.Row) (*models.Item, error) {
 	var item models.Item
 	err := row.Scan(
 		&item.ID, &item.Name, &item.Code, &item.Category, &item.Stock, &item.MinStock,
 		&item.Condition, &item.Location, &item.Price, &item.ImageURL, &item.ServiceMode,
-		&item.CreatedAt, &item.UpdatedAt,
+		&item.CreatedAt, &item.UpdatedAt, &item.BorrowedQuantity,
 	)
 	if err != nil {
 		return nil, err
@@ -58,15 +62,8 @@ func (r *ItemRepository) List(ctx context.Context, db database.DBTX, f ItemFilte
 		conditions = append(conditions, fmt.Sprintf("category = $%d", len(args)))
 	}
 	if mode := strings.TrimSpace(f.ServiceMode); mode != "" && !strings.EqualFold(mode, "all") {
-		switch mode {
-		case "borrow":
-			conditions = append(conditions, "service_mode IN ('borrow', 'both')")
-		case "rent":
-			conditions = append(conditions, "service_mode IN ('rent', 'both')")
-		default:
-			args = append(args, mode)
-			conditions = append(conditions, fmt.Sprintf("service_mode = $%d", len(args)))
-		}
+		args = append(args, mode)
+		conditions = append(conditions, fmt.Sprintf("service_mode = $%d", len(args)))
 	}
 	if f.AvailableOnly {
 		conditions = append(conditions, "stock > 0")

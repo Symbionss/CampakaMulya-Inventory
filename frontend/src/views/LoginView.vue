@@ -1,11 +1,11 @@
 <script setup>
 import { ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Leaf, MapPin } from 'lucide-vue-next'
+import { ArrowLeft, Eye, EyeOff, Leaf, MapPin } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import BaseInput from '@/components/ui/BaseInput.vue'
+import PoweredByCard from '@/components/public/PoweredByCard.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,6 +14,7 @@ const toast = useToastStore()
 
 const username = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const loading = ref(false)
 const errorMessage = ref(route.query.expired ? 'Sesi Anda telah berakhir. Silakan login kembali.' : '')
 
@@ -39,72 +40,90 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <div class="flex min-h-screen">
-    <!-- Panel foto desa -->
-    <div class="relative hidden w-1/2 p-4 lg:block">
-      <div class="relative h-full overflow-hidden rounded-[2rem] shadow-soft">
-        <img
-          src="/images/bukit-desa.jpg"
-          alt="Panorama perbukitan di Kabupaten Bandung"
-          class="absolute inset-0 h-full w-full object-cover object-center"
-        />
-        <div class="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-emerald-950/70 to-transparent" />
-        <div class="absolute inset-x-0 bottom-0 p-10">
-          <h2 class="font-display text-4xl font-bold text-white drop-shadow">Desa Campaka Mulya</h2>
-          <p class="mt-1 flex items-center gap-1.5 text-sm font-medium text-white/90">
-            <MapPin class="h-4 w-4" /> Kabupaten Bandung
-          </p>
-        </div>
-      </div>
+  <div class="relative flex min-h-screen flex-col">
+    <!-- Latar: foto lembah hutan desa -->
+    <div aria-hidden="true" class="fixed inset-0 -z-0">
+      <img src="/images/hero-desa.webp" alt="" class="h-full w-full object-cover object-center" />
+      <div class="absolute inset-0 bg-gradient-to-b from-emerald-950/30 via-emerald-950/10 to-emerald-950/50" />
     </div>
 
-    <!-- Form login -->
-    <div class="flex w-full items-center justify-center px-5 py-10 lg:w-1/2">
-      <div class="w-full max-w-md">
-        <RouterLink
-          to="/"
-          class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-emerald-800"
-        >
-          <ArrowLeft class="h-4 w-4" />
-          <span>Kembali ke Portal Warga</span>
-        </RouterLink>
+    <header class="relative z-10 px-5 pt-5 sm:px-8 sm:pt-7">
+      <RouterLink
+        to="/"
+        class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-2 text-sm font-medium text-white ring-1 ring-white/30 backdrop-blur-md transition hover:bg-white/25"
+      >
+        <ArrowLeft class="h-4 w-4" />
+        <span>Kembali ke Portal Warga</span>
+      </RouterLink>
+    </header>
 
-        <div class="mt-8 rounded-3xl bg-white p-7 shadow-soft sm:p-9">
-          <div class="flex items-center gap-3">
-            <div class="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-700 text-white">
-              <Leaf class="h-5 w-5" />
-            </div>
-            <h1 class="font-display text-2xl font-bold text-emerald-950">Login Admin</h1>
+    <main class="relative z-10 flex flex-1 items-center justify-center px-5 py-10">
+      <div class="w-full max-w-md rounded-[2rem] bg-white/15 p-7 text-white shadow-2xl ring-1 ring-white/30 backdrop-blur-xl sm:p-9">
+        <div class="text-center">
+          <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40">
+            <Leaf class="h-7 w-7" />
           </div>
+          <h1 class="font-display text-[1.75rem] font-bold leading-tight drop-shadow sm:whitespace-nowrap sm:text-[2rem]">
+            Desa Campaka Mulya
+          </h1>
+          <p class="mt-1.5 flex items-center justify-center gap-1.5 text-sm text-white/85">
+            <MapPin class="h-4 w-4" /> Kabupaten Bandung
+          </p>
+          <p class="mt-4 text-sm font-semibold uppercase tracking-[0.18em] text-white/90">Login Admin Inventaris</p>
+        </div>
 
-          <form class="mt-7 space-y-4" @submit.prevent="handleSubmit">
-            <BaseInput
+        <form class="mt-7 space-y-4" @submit.prevent="handleSubmit">
+          <div>
+            <label for="username" class="mb-1.5 block text-sm font-medium text-white/90">Username</label>
+            <input
               id="username"
               v-model="username"
-              label="Username"
+              type="text"
               required
+              autocomplete="username"
               placeholder="Masukkan username"
+              class="w-full rounded-xl border border-white/40 bg-white/90 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/60"
             />
+          </div>
 
-            <BaseInput
-              id="password"
-              v-model="password"
-              type="password"
-              label="Password"
-              required
-              placeholder="Masukkan password akun"
-            />
+          <div>
+            <label for="password" class="mb-1.5 block text-sm font-medium text-white/90">Password</label>
+            <div class="relative">
+              <input
+                id="password"
+                v-model="password"
+                :type="showPassword ? 'text' : 'password'"
+                required
+                autocomplete="current-password"
+                placeholder="Masukkan password akun"
+                class="w-full rounded-xl border border-white/40 bg-white/90 px-4 py-3 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/60"
+              />
+              <button
+                type="button"
+                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-slate-500"
+                :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
+                @click="showPassword = !showPassword"
+              >
+                <EyeOff v-if="showPassword" class="h-4 w-4" />
+                <Eye v-else class="h-4 w-4" />
+              </button>
+            </div>
+          </div>
 
-            <p v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-              {{ errorMessage }}
-            </p>
+          <p v-if="errorMessage" class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+            {{ errorMessage }}
+          </p>
 
-            <BaseButton type="submit" block :loading="loading">
-              {{ loading ? 'Memproses...' : 'Masuk ke Panel Admin' }}
-            </BaseButton>
-          </form>
-        </div>
+          <BaseButton type="submit" block :loading="loading">
+            {{ loading ? 'Memproses...' : 'Masuk ke Panel Admin' }}
+          </BaseButton>
+        </form>
       </div>
+    </main>
+
+    <!-- HP: di bawah kartu. Desktop: melayang di pojok kanan bawah. -->
+    <div class="relative z-10 flex justify-center px-5 pb-6 lg:fixed lg:bottom-6 lg:right-6 lg:block lg:p-0">
+      <PoweredByCard />
     </div>
   </div>
 </template>

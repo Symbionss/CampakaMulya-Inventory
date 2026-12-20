@@ -56,6 +56,13 @@ func (s *ConfigService) GetAdmin(ctx context.Context) (*models.PublicConfigAdmin
 }
 
 func (s *ConfigService) Update(ctx context.Context, input UpdateConfigInput) (*models.PublicConfigAdminDTO, error) {
+	if err := firstError(
+		validateMaxLen("Nomor WhatsApp admin", strings.TrimSpace(input.AdminWhatsAppNumber), 30),
+		validateOptionalHTTPURL("URL gateway WhatsApp", strings.TrimSpace(input.WhatsAppAPIURL)),
+	); err != nil {
+		return nil, err
+	}
+
 	current, err := s.configRepo.Get(ctx, s.pool)
 	if err != nil {
 		return nil, apperror.Internal("Gagal membaca pengaturan saat ini.", err)

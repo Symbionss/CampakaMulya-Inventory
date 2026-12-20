@@ -52,16 +52,13 @@ function emptyForm() {
 
 const isFiltering = computed(() => search.value.trim() !== '' || modeFilter.value !== 'all')
 
-// Filter mengikuti portal warga: "Bisa Dipinjam"/"Bisa Disewa" ikut menampilkan barang pinjam & sewa.
+// Filter mengikuti portal warga: satu barang hanya pinjam ATAU sewa.
 const filteredItems = computed(() => {
   const q = search.value.trim().toLowerCase()
   return items.value.filter((it) => {
     const matchSearch =
       !q || it.name.toLowerCase().includes(q) || it.code.toLowerCase().includes(q) || it.category.toLowerCase().includes(q)
-    const matchMode =
-      modeFilter.value === 'all' ||
-      it.service_mode === modeFilter.value ||
-      (modeFilter.value !== 'both' && it.service_mode === 'both')
+    const matchMode = modeFilter.value === 'all' || it.service_mode === modeFilter.value
     return matchSearch && matchMode
   })
 })
@@ -266,9 +263,8 @@ async function confirmDelete() {
           class="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
         >
           <option value="all">Semua Layanan</option>
-          <option value="borrow">Bisa Dipinjam</option>
-          <option value="rent">Bisa Disewa</option>
-          <option value="both">Pinjam &amp; Sewa</option>
+          <option value="borrow">Pinjam Gratis</option>
+          <option value="rent">Sewa Barang</option>
         </select>
       </div>
 
@@ -518,7 +514,6 @@ async function confirmDelete() {
             >
               <option value="borrow">Pinjam Gratis</option>
               <option value="rent">Sewa Barang</option>
-              <option value="both">Pinjam Gratis &amp; Sewa</option>
             </select>
           </div>
           <BaseInput

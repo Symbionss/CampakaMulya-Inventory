@@ -76,8 +76,6 @@ export function serviceModeLabel(mode) {
       return 'Pinjam Gratis'
     case 'rent':
       return 'Sewa Barang'
-    case 'both':
-      return 'Pinjam Gratis / Sewa'
     default:
       return mode || '-'
   }

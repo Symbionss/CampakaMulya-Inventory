@@ -52,6 +52,11 @@ const selectedItem = computed(() =>
   props.items.find((it) => String(it.id) === String(form.value.item_id)) || null
 )
 
+// Stok bisa berubah selagi formulir terbuka (katalog disegarkan otomatis).
+const selectedItemSoldOut = computed(
+  () => Boolean(selectedItem.value) && selectedItem.value.stock <= 0 && !submitting.value && !submittedBorrowing.value,
+)
+
 const isRental = computed(() => form.value.borrow_type === 'penyewaan')
 
 const totalSteps = computed(() => (isRental.value ? 4 : 3))
@@ -97,7 +102,11 @@ function syncDefaultBorrowType(item) {
     form.value.borrow_type = 'peminjaman'
   }
   if (form.value.quantity > item.stock) {
+    const reducedWhileFilling = props.open && item.stock > 0 && !submitting.value && !submittedBorrowing.value
     form.value.quantity = Math.max(1, item.stock)
+    if (reducedWhileFilling) {
+      toast.error(`Stok ${item.name} tinggal ${item.stock} unit, jumlah pengajuan disesuaikan.`)
+    }
   }
 }
 
@@ -149,6 +158,10 @@ function adjustQty(delta) {
 }
 
 function validateStep() {
+  if (selectedItemSoldOut.value) {
+    toast.error('Barang ini baru saja habis / sedang dipinjam. Silakan pilih barang lain.')
+    return false
+  }
   if (step.value === 1) {
     if (!selectedItem.value) {
       toast.error('Silakan pilih barang terlebih dahulu.')
@@ -160,6 +173,10 @@ function validateStep() {
     }
     if (!form.value.requested_borrow_date) {
       toast.error('Silakan pilih tanggal mulai pinjam atau sewa.')
+      return false
+    }
+    if (form.value.requested_borrow_date < todayISO()) {
+      toast.error('Tanggal mulai tidak boleh sebelum hari ini.')
       return false
     }
     if (Number(form.value.duration_days) < 1) {
@@ -194,7 +211,7 @@ function prevStep() {
 }
 
 async function submitBorrowing() {
-  if (!selectedItem.value) return
+  if (!selectedItem.value || !validateStep()) return
   submitting.value = true
   try {
     const fd = new FormData()
@@ -241,7 +258,9 @@ const adminWhatsAppLink = computed(() => {
 <template>
   <BaseModal
     :open="open"
-    :title="submittedBorrowing ? 'Pengajuan Terkirim' : 'Formulir Pinjam / Sewa Barang'"
+    :title="submittedBorrowing
+      ? 'Pengajuan Terkirim'
+      : form.borrow_type === 'penyewaan' ? 'Formulir Sewa Barang' : 'Formulir Pinjam Barang'"
     :subtitle="submittedBorrowing ? 'Pantau status persetujuan pada daftar Cek Status' : 'Ikuti langkah singkat di bawah ini'"
     max-width="max-w-lg"
     @close="emit('close')"
@@ -315,6 +334,15 @@ const adminWhatsAppLink = computed(() => {
         </div>
       </div>
 
+      <p
+        v-if="selectedItemSoldOut"
+        role="alert"
+        class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+      >
+        {{ selectedItem.name }} baru saja habis / sedang dipinjam.
+        {{ step === 1 ? 'Silakan pilih barang lain.' : 'Kembali ke langkah Barang untuk memilih barang lain.' }}
+      </p>
+
       <!-- Langkah 1: Pilih Barang & Layanan -->
       <div v-if="step === 1" class="space-y-4">
         <div>
@@ -326,15 +354,15 @@ const adminWhatsAppLink = computed(() => {
             class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
           >
             <option value="" disabled>Pilih barang tersedia...</option>
-            <option v-for="it in availableItems" :key="it.id" :value="String(it.id)">
-              {{ it.name }} (Tersedia {{ it.stock }} unit)
+            <option v-for="it in items" :key="it.id" :value="String(it.id)" :disabled="it.stock <= 0">
+              {{ it.name }} ({{ it.stock > 0 ? `Tersedia ${it.stock} unit` : 'Habis / sedang dipinjam' }})
             </option>
           </select>
         </div>
 
-        <!-- Barang yang hanya bisa dipinjam ATAU disewa: cukup tampilkan keterangannya. -->
+        <!-- Satu barang hanya bisa dipinjam ATAU disewa: cukup tampilkan keterangannya. -->
         <div
-          v-if="selectedItem && selectedItem.service_mode !== 'both'"
+          v-if="selectedItem"
           class="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-sm"
         >
           <span class="text-slate-500">Jenis layanan</span>
@@ -344,37 +372,6 @@ const adminWhatsAppLink = computed(() => {
             </template>
             <template v-else>Pinjam gratis</template>
           </span>
-        </div>
-
-        <div v-else-if="selectedItem">
-          <label class="mb-1.5 block text-sm font-medium text-slate-700">Jenis Layanan</label>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button
-              v-if="selectedItem.service_mode === 'borrow' || selectedItem.service_mode === 'both'"
-              type="button"
-              class="rounded-xl border p-3 text-left transition"
-              :class="form.borrow_type === 'peminjaman'
-                ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
-              @click="form.borrow_type = 'peminjaman'"
-            >
-              <p class="text-sm font-semibold">Pinjam Gratis</p>
-              <p class="mt-0.5 text-xs text-slate-500">Tanpa biaya sewa</p>
-            </button>
-
-            <button
-              v-if="selectedItem.service_mode === 'rent' || selectedItem.service_mode === 'both'"
-              type="button"
-              class="rounded-xl border p-3 text-left transition"
-              :class="form.borrow_type === 'penyewaan'
-                ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
-              @click="form.borrow_type = 'penyewaan'"
-            >
-              <p class="text-sm font-semibold">Sewa Barang</p>
-              <p class="mt-0.5 text-xs text-slate-500">{{ formatCurrency(selectedItem.price) }} / hari</p>
-            </button>
-          </div>
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -418,6 +415,7 @@ const adminWhatsAppLink = computed(() => {
         <BaseInput
           v-model="form.requested_borrow_date"
           type="date"
+          :min="todayISO()"
           label="Tanggal Mulai Dipakai"
           required
           :hint="`Perkiraan tanggal kembali: ${estimatedReturnDate}`"
@@ -557,10 +555,10 @@ const adminWhatsAppLink = computed(() => {
         </BaseButton>
         <div v-else />
 
-        <BaseButton v-if="step < totalSteps" @click="nextStep">
+        <BaseButton v-if="step < totalSteps" :disabled="selectedItemSoldOut" @click="nextStep">
           Lanjut
         </BaseButton>
-        <BaseButton v-else :loading="submitting" @click="submitBorrowing">
+        <BaseButton v-else :loading="submitting" :disabled="selectedItemSoldOut" @click="submitBorrowing">
           Kirim Pengajuan
         </BaseButton>
       </div>

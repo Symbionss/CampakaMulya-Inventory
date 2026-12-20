@@ -21,13 +21,6 @@ func TestComputeBorrowingPlan(t *testing.T) {
 		Price:       0,
 		ServiceMode: "borrow",
 	}
-	bothItem := &models.Item{
-		ID:          3,
-		Name:        "Kursi Lipat",
-		Stock:       50,
-		Price:       2500,
-		ServiceMode: "both",
-	}
 
 	t.Run("rental calculation succeeds", func(t *testing.T) {
 		dur, rentDur, total, expRet, err := ComputeBorrowingPlan("penyewaan", rentItem, 2, "2026-12-15", 0, 3)
@@ -45,8 +38,8 @@ func TestComputeBorrowingPlan(t *testing.T) {
 		}
 	})
 
-	t.Run("free borrow on both-mode item has zero price", func(t *testing.T) {
-		dur, rentDur, total, expRet, err := ComputeBorrowingPlan("peminjaman", bothItem, 10, "2026-12-15", 2, 0)
+	t.Run("free borrow has zero price", func(t *testing.T) {
+		dur, rentDur, total, expRet, err := ComputeBorrowingPlan("peminjaman", borrowItem, 2, "2026-12-15", 2, 0)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}

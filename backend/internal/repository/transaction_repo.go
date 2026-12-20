@@ -96,6 +96,19 @@ func (r *TransactionRepository) List(ctx context.Context, db database.DBTX, f Tr
 	return list, total, rows.Err()
 }
 
+// UnlinkedOutstandingUnits menghitung unit yang tercatat keluar, belum dikembalikan, dan bukan
+// bagian dari peminjaman web yang masih berjalan (itu dikembalikan lewat pengajuannya sendiri).
+func (r *TransactionRepository) UnlinkedOutstandingUnits(ctx context.Context, db database.DBTX, itemID int64) (int, error) {
+	const query = `
+		SELECT
+			COALESCE((SELECT SUM(quantity) FROM transactions WHERE item_id = $1 AND type = 'out'), 0)
+			- COALESCE((SELECT SUM(quantity) FROM transactions WHERE item_id = $1 AND type = 'in' AND notes LIKE 'Pengembalian %'), 0)
+			- COALESCE((SELECT SUM(quantity) FROM borrowings WHERE item_id = $1 AND status IN ('approved', 'borrowed')), 0)`
+	var units int
+	err := db.QueryRow(ctx, query, itemID).Scan(&units)
+	return units, err
+}
+
 func (r *TransactionRepository) Create(ctx context.Context, db database.DBTX, txModel *models.Transaction) (*models.Transaction, error) {
 	const query = `
 		INSERT INTO transactions (item_id, item_name, type, quantity, date, user_id, user_name, notes, total_price)

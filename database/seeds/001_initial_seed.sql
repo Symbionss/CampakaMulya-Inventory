@@ -45,8 +45,8 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO items (name, code, category, stock, min_stock, condition, location, price, image_url, service_mode)
 VALUES
     ('Tenda Acara Desa (4x6m)', 'INV-CMG-001', 'Sarana Acara', 4, 1, 'Baik', 'Gudang Balai Desa', 75000.00, NULL, 'rent'),
-    ('Kursi Lipat Stainless', 'INV-CMG-002', 'Perabotan', 100, 20, 'Baik', 'Gudang Balai Desa', 2500.00, NULL, 'both'),
-    ('Meja Rapat Kayu', 'INV-CMG-003', 'Perabotan', 12, 2, 'Baik', 'Aula Desa', 15000.00, NULL, 'both'),
+    ('Kursi Lipat Stainless', 'INV-CMG-002', 'Perabotan', 100, 20, 'Baik', 'Gudang Balai Desa', 2500.00, NULL, 'rent'),
+    ('Meja Rapat Kayu', 'INV-CMG-003', 'Perabotan', 12, 2, 'Baik', 'Aula Desa', 15000.00, NULL, 'rent'),
     ('Sound System Portable + Mic Wireless', 'INV-CMG-004', 'Elektronik', 3, 1, 'Baik', 'Ruang Sekdes', 50000.00, NULL, 'rent'),
     ('Proyektor LCD & Layar Tripod', 'INV-CMG-005', 'Elektronik', 2, 1, 'Baik', 'Ruang Sekdes', 0.00, NULL, 'borrow'),
     ('Genset Portable 3000W', 'INV-CMG-006', 'Peralatan Teknis', 2, 1, 'Baik', 'Gudang Belakang', 100000.00, NULL, 'rent'),

@@ -16,7 +16,7 @@ Variabel penting yang **wajib** diubah di lingkungan produksi (`.env`):
 - `POSTGRES_PASSWORD`: Gunakan kata sandi database yang kuat.
 - `JWT_SECRET`: Isi dengan string acak minimal 32 karakter (contoh: `openssl rand -hex 32`).
 - `CORS_ALLOWED_ORIGINS`: Domain resmi portal (contoh: `https://inventaris.campakamulya.desa.id`).
-- `RUN_SEED`: Set `true` saat instalasi awal baru agar akun `admin` default & data awal terisi (set `false` jika memigrasi data lama).
+- `RUN_SEED`: Set `true` saat instalasi awal baru agar akun `admin` default & data awal terisi. Seeder hanya berjalan pada database kosong (set `false` jika memigrasi data lama).
 
 ---
 
@@ -82,7 +82,7 @@ docker compose exec -T postgres pg_dump -U postgres inventory_campakamulya_v2 > 
 
 ### Backup Folder Gambar Upload (`backend_uploads`)
 ```bash
-docker run --rm -v inventory-campakamulya-go-vue_backend_uploads:/data -v "$(pwd)":/backup alpine \
+docker run --rm -v campakamulya-inventory_backend_uploads:/data -v "$(pwd)":/backup alpine \
   tar czf /backup/uploads_$(date +%Y%m%d).tar.gz -C /data .
 ```
 

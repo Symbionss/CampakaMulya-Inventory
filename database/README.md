@@ -29,7 +29,7 @@ database/
 ## Ringkasan Skema Tabel
 
 1. **`users`** — Akun admin/petugas pengelola inventaris (`password_hash` menggunakan `bcrypt`).
-2. **`items`** — Master barang desa beserta stok, stok minimum, lokasi, harga sewa, URL foto, dan `service_mode` (`borrow`, `rent`, `both`).
+2. **`items`** — Master barang desa beserta stok, stok minimum, lokasi, harga sewa, URL foto, dan `service_mode` (`borrow` atau `rent`, satu barang satu layanan).
 3. **`transactions`** — Catatan histori barang masuk (`in`) dan keluar (`out`).
 4. **`borrowings`** — Pengajuan peminjaman/penyewaan warga, status persetujuan, status pembayaran QRIS, notifikasi WhatsApp, serta status pelacakan publik.
 5. **`public_returns`** — Pengajuan pengembalian barang dari portal publik (terkait pengajuan maupun pengembalian mandiri) beserta foto kondisi barang.

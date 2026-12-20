@@ -9,6 +9,9 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"inventory-campakamulya/backend/internal/config"
 	"inventory-campakamulya/backend/internal/database"
 )
@@ -31,17 +34,30 @@ func main() {
 	}
 	defer pool.Close()
 
+	if err := applyMigrations(ctx, pool, *migrationsDir); err != nil {
+		log.Fatal(err)
+	}
+	if *runSeed {
+		if err := applySeed(ctx, pool, *seedFile); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	fmt.Println("Migrasi skema selesai.")
+}
+
+func applyMigrations(ctx context.Context, pool *pgxpool.Pool, dir string) error {
 	if _, err := pool.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			filename   TEXT PRIMARY KEY,
 			applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`); err != nil {
-		log.Fatalf("Gagal menyiapkan tabel schema_migrations: %v", err)
+		return fmt.Errorf("gagal menyiapkan tabel schema_migrations: %w", err)
 	}
 
-	files, err := filepath.Glob(filepath.Join(*migrationsDir, "*.up.sql"))
+	files, err := filepath.Glob(filepath.Join(dir, "*.up.sql"))
 	if err != nil || len(files) == 0 {
-		log.Fatalf("Tidak ada file migrasi ditemukan di %s", *migrationsDir)
+		return fmt.Errorf("tidak ada file migrasi ditemukan di %s", dir)
 	}
 	sort.Strings(files)
 
@@ -49,7 +65,7 @@ func main() {
 		base := filepath.Base(file)
 		var alreadyApplied bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE filename = $1)`, base).Scan(&alreadyApplied); err != nil {
-			log.Fatalf("Gagal memeriksa status migrasi %s: %v", base, err)
+			return fmt.Errorf("gagal memeriksa status migrasi %s: %w", base, err)
 		}
 		if alreadyApplied {
 			log.Printf("[SKIP] %s (sudah diterapkan)", base)
@@ -58,29 +74,45 @@ func main() {
 
 		sqlBytes, err := os.ReadFile(file)
 		if err != nil {
-			log.Fatalf("Gagal membaca %s: %v", file, err)
+			return fmt.Errorf("gagal membaca %s: %w", file, err)
 		}
 
-		if _, err := pool.Exec(ctx, string(sqlBytes)); err != nil {
-			log.Fatalf("Gagal menjalankan migrasi %s: %v", base, err)
-		}
-
-		if _, err := pool.Exec(ctx, `INSERT INTO schema_migrations (filename) VALUES ($1) ON CONFLICT DO NOTHING`, base); err != nil {
-			log.Fatalf("Gagal mencatat migrasi %s: %v", base, err)
+		// Isi migrasi dan catatannya disimpan bersama: kalau server mati di tengah jalan,
+		// migrasi yang sama bisa diulang dengan aman saat dinyalakan lagi.
+		if err := database.WithTx(ctx, pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, string(sqlBytes)); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO schema_migrations (filename) VALUES ($1)`, base)
+			return err
+		}); err != nil {
+			return fmt.Errorf("gagal menjalankan migrasi %s: %w", base, err)
 		}
 		log.Printf("[OK] Migrasi diterapkan: %s", base)
 	}
 
-	if *runSeed {
-		seedBytes, err := os.ReadFile(*seedFile)
-		if err != nil {
-			log.Fatalf("Gagal membaca file seeder %s: %v", *seedFile, err)
-		}
-		if _, err := pool.Exec(ctx, string(seedBytes)); err != nil {
-			log.Fatalf("Gagal menjalankan seeder %s: %v", *seedFile, err)
-		}
-		log.Printf("[OK] Seeder dijalankan: %s", *seedFile)
+	return nil
+}
+
+// applySeed mengisi data awal hanya pada database baru. Jika sudah ada pengguna, seeder dilewati,
+// supaya barang contoh yang sudah dihapus admin tidak muncul lagi setiap server dinyalakan ulang.
+func applySeed(ctx context.Context, pool *pgxpool.Pool, file string) error {
+	var initialized bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users)`).Scan(&initialized); err != nil {
+		return fmt.Errorf("gagal memeriksa data awal: %w", err)
+	}
+	if initialized {
+		log.Println("[SKIP] Seeder (database sudah berisi data)")
+		return nil
 	}
 
-	fmt.Println("Migrasi skema selesai.")
+	seedBytes, err := os.ReadFile(file)
+	if err != nil {
+		return fmt.Errorf("gagal membaca file seeder %s: %w", file, err)
+	}
+	if _, err := pool.Exec(ctx, string(seedBytes)); err != nil {
+		return fmt.Errorf("gagal menjalankan seeder %s: %w", file, err)
+	}
+	log.Printf("[OK] Seeder dijalankan: %s", file)
+	return nil
 }

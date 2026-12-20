@@ -99,6 +99,10 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID int64, currentP
 	if len(newPassword) < 6 {
 		return apperror.Validation("Password baru minimal terdiri dari 6 karakter.")
 	}
+	// Batas bcrypt adalah 72 byte.
+	if len(newPassword) > 72 {
+		return apperror.Validation("Password baru maksimal 72 karakter.")
+	}
 
 	user, err := s.userRepo.GetByID(ctx, s.pool, userID)
 	if err != nil {
@@ -109,7 +113,8 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID int64, currentP
 	}
 
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(currentPassword)); err != nil {
-		return apperror.Unauthorized("INVALID_CREDENTIALS", "Password lama tidak sesuai.")
+		// Bukan 401: panel admin menganggap 401 sebagai sesi habis dan langsung logout.
+		return apperror.Validation("Password lama tidak sesuai.")
 	}
 
 	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)

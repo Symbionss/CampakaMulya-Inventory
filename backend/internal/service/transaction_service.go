@@ -47,6 +47,13 @@ func NewTransactionService(
 }
 
 func (s *TransactionService) List(ctx context.Context, filter repository.TransactionFilter) ([]models.Transaction, int64, error) {
+	filter.DateFrom, filter.DateTo = strings.TrimSpace(filter.DateFrom), strings.TrimSpace(filter.DateTo)
+	if err := firstError(
+		validateOptionalDate("Tanggal awal", filter.DateFrom),
+		validateOptionalDate("Tanggal akhir", filter.DateTo),
+	); err != nil {
+		return nil, 0, err
+	}
 	list, total, err := s.txRepo.List(ctx, s.pool, filter)
 	if err != nil {
 		return nil, 0, apperror.Internal("Gagal mengambil riwayat transaksi.", err)
@@ -73,6 +80,12 @@ func (s *TransactionService) RecordMovement(
 	if input.TotalPrice < 0 {
 		return nil, apperror.Validation("Total harga tidak boleh negatif.")
 	}
+	if err := validateMoney("Total harga", input.TotalPrice); err != nil {
+		return nil, err
+	}
+	if input.Quantity > maxDBInt {
+		return nil, apperror.Validation("Jumlah barang terlalu besar.")
+	}
 
 	txDate := time.Now()
 	if input.Date != nil {
@@ -98,6 +111,9 @@ func (s *TransactionService) RecordMovement(
 				)
 			}
 			newStock = item.Stock - input.Quantity
+		}
+		if newStock > maxDBInt {
+			return apperror.Validation("Jumlah stok terlalu besar.")
 		}
 
 		if err := s.itemRepo.UpdateStock(ctx, tx, item.ID, newStock); err != nil {

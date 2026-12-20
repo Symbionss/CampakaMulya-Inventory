@@ -62,6 +62,7 @@ type BorrowingService struct {
 	returnRepo    *repository.PublicReturnRepository
 	configRepo    *repository.ConfigRepository
 	waService     *WhatsAppService
+	policy        BorrowingPolicy
 }
 
 func NewBorrowingService(
@@ -81,7 +82,13 @@ func NewBorrowingService(
 		returnRepo:    returnRepo,
 		configRepo:    configRepo,
 		waService:     waService,
+		policy:        DefaultBorrowingPolicy,
 	}
+}
+
+// SetPolicy mengganti batas pengajuan bawaan (dipanggil sekali saat server dinyalakan).
+func (s *BorrowingService) SetPolicy(policy BorrowingPolicy) {
+	s.policy = policy
 }
 
 func (s *BorrowingService) List(ctx context.Context, filter repository.BorrowingFilter, isAdmin bool) ([]models.Borrowing, int64, error) {
@@ -122,10 +129,10 @@ func ComputeBorrowingPlan(
 	if item == nil {
 		return 0, 0, 0, "", apperror.NotFound("Barang tidak ditemukan.")
 	}
-	if borrowType == "peminjaman" && item.ServiceMode == "rent" {
+	if borrowType == "peminjaman" && item.ServiceMode != "borrow" {
 		return 0, 0, 0, "", apperror.Validation("Barang ini hanya tersedia untuk disewa, bukan dipinjam gratis.")
 	}
-	if borrowType == "penyewaan" && item.ServiceMode == "borrow" {
+	if borrowType == "penyewaan" && item.ServiceMode != "rent" {
 		return 0, 0, 0, "", apperror.Validation("Barang ini hanya tersedia untuk dipinjam gratis, bukan disewa.")
 	}
 	if quantity <= 0 {
@@ -162,6 +169,13 @@ func ComputeBorrowingPlan(
 		totalPrice = 0
 	}
 
+	if effDuration > maxDurationDays {
+		return 0, 0, 0, "", apperror.Validation(fmt.Sprintf("Durasi maksimal %d hari.", maxDurationDays))
+	}
+	if err := validateMoney("Total biaya sewa", totalPrice); err != nil {
+		return 0, 0, 0, "", err
+	}
+
 	expectedReturn = reqDate.AddDate(0, 0, effDuration).Format("2006-01-02")
 	return effDuration, effRentalDays, totalPrice, expectedReturn, nil
 }
@@ -175,28 +189,17 @@ func (s *BorrowingService) Create(ctx context.Context, input CreateBorrowingInpu
 	if borrowerPhone == "" {
 		return nil, apperror.Validation("Nomor HP/WhatsApp peminjam wajib diisi.")
 	}
+	if err := firstError(
+		validateMaxLen("Nama peminjam", borrowerName, maxPersonNameChars),
+		validatePhone(borrowerPhone),
+	); err != nil {
+		return nil, err
+	}
 	if input.ItemID <= 0 {
 		return nil, apperror.Validation("Barang wajib dipilih.")
 	}
 
-	item, err := s.itemRepo.GetByID(ctx, s.pool, input.ItemID)
-	if err != nil {
-		return nil, apperror.Internal("Gagal memeriksa data barang.", err)
-	}
-
 	borrowType := strings.TrimSpace(input.BorrowType)
-	effDuration, effRentalDays, totalPrice, expectedReturn, planErr := ComputeBorrowingPlan(
-		borrowType,
-		item,
-		input.Quantity,
-		input.RequestedBorrowDate,
-		input.DurationDays,
-		input.RentalDurationDays,
-	)
-	if planErr != nil {
-		return nil, planErr
-	}
-
 	paymentStatus := "not_required"
 	if borrowType == "penyewaan" {
 		if input.PaymentProofURL != nil && *input.PaymentProofURL != "" {
@@ -205,56 +208,96 @@ func (s *BorrowingService) Create(ctx context.Context, input CreateBorrowingInpu
 			paymentStatus = "pending"
 		}
 	}
-
 	reqDate := strings.TrimSpace(input.RequestedBorrowDate)
-	created, err := s.borrowingRepo.Create(ctx, s.pool, &models.Borrowing{
-		BorrowType:          borrowType,
-		ItemID:              &item.ID,
-		ItemName:            item.Name,
-		BorrowerName:        borrowerName,
-		BorrowerPhone:       borrowerPhone,
-		BorrowerAddress:     strings.TrimSpace(input.BorrowerAddress),
-		Quantity:            input.Quantity,
-		Status:              "pending",
-		Notes:               strings.TrimSpace(input.Notes),
-		RequestedBorrowDate: &reqDate,
-		ExpectedReturn:      &expectedReturn,
-		DurationDays:        effDuration,
-		RentalDurationDays:  effRentalDays,
-		RentalTotalPrice:    totalPrice,
-		PaymentProofURL:     input.PaymentProofURL,
-		PaymentProofName:    input.PaymentProofName,
-		PaymentStatus:       paymentStatus,
-		WhatsAppStatus:      "pending",
+	if err := validateNotPast(reqDate); err != nil {
+		return nil, err
+	}
+
+	// Stok langsung dikurangi selama pengajuan masih berupa request (pending),
+	// supaya barang yang sama tidak bisa diajukan melebihi stok yang ada.
+	// Stok dikembalikan jika pengajuan ditolak.
+	var created *models.Borrowing
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+		if err := s.checkPhoneLimits(ctx, tx, NormalizePhone(borrowerPhone)); err != nil {
+			return err
+		}
+		item, err := s.itemRepo.GetByIDForUpdate(ctx, tx, input.ItemID)
+		if err != nil {
+			return apperror.Internal("Gagal memeriksa data barang.", err)
+		}
+
+		effDuration, effRentalDays, totalPrice, expectedReturn, planErr := ComputeBorrowingPlan(
+			borrowType,
+			item,
+			input.Quantity,
+			input.RequestedBorrowDate,
+			input.DurationDays,
+			input.RentalDurationDays,
+		)
+		if planErr != nil {
+			return planErr
+		}
+
+		if err := s.itemRepo.UpdateStock(ctx, tx, item.ID, item.Stock-input.Quantity); err != nil {
+			return apperror.Internal("Gagal memperbarui stok barang.", err)
+		}
+
+		created, err = s.borrowingRepo.Create(ctx, tx, &models.Borrowing{
+			BorrowType:          borrowType,
+			ItemID:              &item.ID,
+			ItemName:            item.Name,
+			BorrowerName:        borrowerName,
+			BorrowerPhone:       borrowerPhone,
+			BorrowerAddress:     strings.TrimSpace(input.BorrowerAddress),
+			Quantity:            input.Quantity,
+			Status:              "pending",
+			Notes:               strings.TrimSpace(input.Notes),
+			RequestedBorrowDate: &reqDate,
+			ExpectedReturn:      &expectedReturn,
+			DurationDays:        effDuration,
+			RentalDurationDays:  effRentalDays,
+			RentalTotalPrice:    totalPrice,
+			PaymentProofURL:     input.PaymentProofURL,
+			PaymentProofName:    input.PaymentProofName,
+			PaymentStatus:       paymentStatus,
+			WhatsAppStatus:      "pending",
+		})
+		if err != nil {
+			return apperror.Internal("Gagal menyimpan pengajuan.", err)
+		}
+
+		if err := s.borrowingRepo.SetStockReserved(ctx, tx, created.ID, true); err != nil {
+			return apperror.Internal("Gagal menandai stok pengajuan.", err)
+		}
+		return nil
 	})
 	if err != nil {
-		return nil, apperror.Internal("Gagal menyimpan pengajuan.", err)
+		return nil, err
 	}
 
 	// Kirim notifikasi WhatsApp ke admin (non-blocking terhadap keberhasilan pengajuan).
+	// Tetap terkirim walau warga menutup halaman sebelum respons diterima.
+	ctx = context.WithoutCancel(ctx)
 	cfg, cfgErr := s.configRepo.Get(ctx, s.pool)
 	if cfgErr == nil {
 		waStatus, waResp := s.waService.SendBorrowingNotification(ctx, cfg, created)
 		_ = s.borrowingRepo.UpdateWhatsAppResult(ctx, s.pool, created.ID, waStatus, waResp)
 		created.WhatsAppStatus = waStatus
-		created.WhatsAppResponse = &waResp
 	}
+	// Respons ini dilihat warga: detail teknis gateway cukup tersimpan untuk admin.
+	created.WhatsAppResponse = nil
 
 	return created, nil
 }
 
 func (s *BorrowingService) Approve(ctx context.Context, id int64, input ApproveBorrowingInput, userID int64, userName string) (*models.Borrowing, error) {
 	borrowDateStr := strings.TrimSpace(input.BorrowDate)
-	if borrowDateStr == "" {
-		borrowDateStr = time.Now().Format("2006-01-02")
-	}
-	borrowDateParsed, err := time.Parse("2006-01-02", borrowDateStr)
-	if err != nil {
-		return nil, apperror.Validation("Format tanggal mulai pinjam harus YYYY-MM-DD.")
+	if err := validateOptionalDate("Tanggal mulai pinjam", borrowDateStr); err != nil {
+		return nil, err
 	}
 
 	var updated *models.Borrowing
-	err = database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
+	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
 		b, err := s.borrowingRepo.GetByIDForUpdate(ctx, tx, id)
 		if err != nil {
 			return apperror.Internal("Gagal mengunci data pengajuan.", err)
@@ -276,16 +319,25 @@ func (s *BorrowingService) Approve(ctx context.Context, id int64, input ApproveB
 		if item == nil {
 			return apperror.NotFound("Barang terkait tidak ditemukan.")
 		}
-		if item.Stock < b.Quantity {
-			return apperror.Conflict(
-				"INSUFFICIENT_STOCK",
-				fmt.Sprintf("Stok barang \"%s\" tidak mencukupi. Tersisa %d unit.", item.Name, item.Stock),
-			)
+		// Pengajuan baru sudah memotong stok saat dibuat. Pengajuan lama
+		// (dibuat sebelum aturan ini) masih dipotong saat disetujui.
+		reserved, err := s.borrowingRepo.IsStockReserved(ctx, tx, b.ID)
+		if err != nil {
+			return apperror.Internal("Gagal memeriksa stok pengajuan.", err)
 		}
-
-		newStock := item.Stock - b.Quantity
-		if err := s.itemRepo.UpdateStock(ctx, tx, item.ID, newStock); err != nil {
-			return apperror.Internal("Gagal memperbarui stok barang.", err)
+		if !reserved {
+			if item.Stock < b.Quantity {
+				return apperror.Conflict(
+					"INSUFFICIENT_STOCK",
+					fmt.Sprintf("Stok barang \"%s\" tidak mencukupi. Tersisa %d unit.", item.Name, item.Stock),
+				)
+			}
+			if err := s.itemRepo.UpdateStock(ctx, tx, item.ID, item.Stock-b.Quantity); err != nil {
+				return apperror.Internal("Gagal memperbarui stok barang.", err)
+			}
+			if err := s.borrowingRepo.SetStockReserved(ctx, tx, b.ID, true); err != nil {
+				return apperror.Internal("Gagal menandai stok pengajuan.", err)
+			}
 		}
 
 		effDays := b.DurationDays
@@ -294,6 +346,17 @@ func (s *BorrowingService) Approve(ctx context.Context, id int64, input ApproveB
 		}
 		if effDays <= 0 {
 			effDays = 1
+		}
+		if borrowDateStr == "" {
+			// Ikuti jadwal yang diminta warga; jika disetujui terlambat, mulai hari ini.
+			borrowDateStr = todayWIB()
+			if b.RequestedBorrowDate != nil && *b.RequestedBorrowDate > borrowDateStr {
+				borrowDateStr = *b.RequestedBorrowDate
+			}
+		}
+		borrowDateParsed, err := time.Parse("2006-01-02", borrowDateStr)
+		if err != nil {
+			return apperror.Validation("Format tanggal mulai pinjam harus YYYY-MM-DD.")
 		}
 		expectedReturn := borrowDateParsed.AddDate(0, 0, effDays).Format("2006-01-02")
 
@@ -349,6 +412,10 @@ func (s *BorrowingService) Reject(ctx context.Context, id int64, notes string) (
 			nextPaymentStatus = "rejected"
 		}
 
+		if err := s.releaseReservedStock(ctx, tx, b); err != nil {
+			return err
+		}
+
 		updated, err = s.borrowingRepo.Reject(ctx, tx, b.ID, strings.TrimSpace(notes), nextPaymentStatus)
 		if err != nil {
 			return apperror.Internal("Gagal menolak pengajuan.", err)
@@ -376,6 +443,9 @@ func (s *BorrowingService) RequestReturn(ctx context.Context, id int64, input Re
 	cond := strings.TrimSpace(input.ConditionOnReturn)
 	if cond == "" {
 		return nil, apperror.Validation("Kondisi barang saat pengembalian wajib diisi.")
+	}
+	if err := validateMaxLen("Kondisi barang", cond, maxConditionChars); err != nil {
+		return nil, err
 	}
 
 	var updated *models.Borrowing
@@ -420,6 +490,7 @@ func (s *BorrowingService) RequestReturn(ctx context.Context, id int64, input Re
 	if err != nil {
 		return nil, err
 	}
+	SanitizeBorrowingForPublic(updated)
 	return updated, nil
 }
 

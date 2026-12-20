@@ -80,6 +80,13 @@ func (s *ReturnService) Create(ctx context.Context, input CreatePublicReturnInpu
 	if cond == "" {
 		return nil, apperror.Validation("Kondisi barang saat dikembalikan wajib diisi.")
 	}
+	if err := firstError(
+		validateMaxLen("Nama pengembali", returnerName, maxPersonNameChars),
+		validatePhone(returnerPhone),
+		validateMaxLen("Kondisi barang", cond, maxConditionChars),
+	); err != nil {
+		return nil, err
+	}
 	if borrowType == "" {
 		borrowType = "peminjaman"
 	}
@@ -94,8 +101,9 @@ func (s *ReturnService) Create(ctx context.Context, input CreatePublicReturnInpu
 			if err != nil {
 				return apperror.Internal("Gagal memeriksa data peminjaman.", err)
 			}
-			if b == nil {
-				return apperror.NotFound("Data peminjaman tidak ditemukan.")
+			// Nomor HP wajib cocok, sama seperti pengajuan lewat /borrowings/{id}/request-return.
+			if b == nil || NormalizePhone(returnerPhone) != NormalizePhone(b.BorrowerPhone) {
+				return apperror.NotFound("Data peminjaman tidak ditemukan. Pastikan nomor HP sesuai dengan saat pengajuan.")
 			}
 			if b.Status != "borrowed" && b.Status != "approved" {
 				return apperror.Conflict("INVALID_STATE_TRANSITION", "Pengajuan pengembalian hanya berlaku untuk peminjaman aktif.")
@@ -164,6 +172,35 @@ func (s *ReturnService) Create(ctx context.Context, input CreatePublicReturnInpu
 	return created, nil
 }
 
+// ensureUnlinkedReturnAllowed mencegah stok bertambah dua kali: pengembalian tanpa tautan ditolak jika
+// pemohonnya masih punya peminjaman aktif, atau jika unit sebanyak itu tidak tercatat sedang keluar.
+func (s *ReturnService) ensureUnlinkedReturnAllowed(ctx context.Context, tx pgx.Tx, pr *models.PublicReturn, item *models.Item, qty int) error {
+	if phone := NormalizePhone(pr.ReturnerPhone); phone != "" {
+		borrowingID, err := s.borrowingRepo.FindActiveIDByPhoneAndItem(ctx, tx, phone, item.ID)
+		if err != nil {
+			return apperror.Internal("Gagal memeriksa peminjaman aktif.", err)
+		}
+		if borrowingID > 0 {
+			return apperror.Conflict(
+				"ACTIVE_BORROWING_EXISTS",
+				fmt.Sprintf("Nomor HP ini masih punya peminjaman aktif #%d untuk \"%s\". Tolak pengembalian ini, lalu verifikasi lewat pengajuan #%d supaya stok tidak bertambah dua kali.", borrowingID, item.Name, borrowingID),
+			)
+		}
+	}
+
+	outstanding, err := s.txRepo.UnlinkedOutstandingUnits(ctx, tx, item.ID)
+	if err != nil {
+		return apperror.Internal("Gagal memeriksa riwayat barang keluar.", err)
+	}
+	if qty > outstanding {
+		return apperror.Conflict(
+			"RETURN_EXCEEDS_OUTSTANDING",
+			fmt.Sprintf("Tidak ada %d unit \"%s\" yang tercatat sedang keluar di luar peminjaman web, jadi stok tidak ditambah. Kemungkinan barang ini sudah dikembalikan. Jika memang barang tambahan, catat lewat Barang Masuk.", qty, item.Name),
+		)
+	}
+	return nil
+}
+
 func (s *ReturnService) Verify(ctx context.Context, id int64, input VerifyPublicReturnInput, userID int64, userName string) (*models.PublicReturn, error) {
 	var updated *models.PublicReturn
 	err := database.WithTx(ctx, s.pool, func(tx pgx.Tx) error {
@@ -212,6 +249,9 @@ func (s *ReturnService) Verify(ctx context.Context, id int64, input VerifyPublic
 					return apperror.Internal("Gagal mengunci data barang.", err)
 				}
 				if item != nil {
+					if err := s.ensureUnlinkedReturnAllowed(ctx, tx, pr, item, qty); err != nil {
+						return err
+					}
 					if err := s.itemRepo.UpdateStock(ctx, tx, item.ID, item.Stock+qty); err != nil {
 						return apperror.Internal("Gagal menambah stok barang.", err)
 					}

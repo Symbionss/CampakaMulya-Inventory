@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   Package,
@@ -71,59 +71,117 @@ const categories = computed(() => {
 
 const filteredItems = computed(() => {
   const q = itemSearch.value.trim().toLowerCase()
-  return items.value.filter((it) => {
+  const matched = items.value.filter((it) => {
     const matchSearch =
       !q ||
       it.name.toLowerCase().includes(q) ||
       it.code.toLowerCase().includes(q) ||
       it.category.toLowerCase().includes(q)
     const matchCat = categoryFilter.value === 'all' || it.category === categoryFilter.value
-    const matchMode =
-      serviceFilter.value === 'all' ||
-      (serviceFilter.value === 'borrow' && (it.service_mode === 'borrow' || it.service_mode === 'both')) ||
-      (serviceFilter.value === 'rent' && (it.service_mode === 'rent' || it.service_mode === 'both'))
+    const matchMode = serviceFilter.value === 'all' || it.service_mode === serviceFilter.value
     return matchSearch && matchCat && matchMode
   })
+  // Barang yang habis ditaruh paling belakang; urutan lainnya tetap.
+  return [...matched.filter((it) => it.stock > 0), ...matched.filter((it) => it.stock <= 0)]
 })
 
 const filteredBorrowings = computed(() =>
   borrowings.value.filter((b) => trackingStatusFilter.value === 'all' || b.status === trackingStatusFilter.value),
 )
 
+// Nomor urut permintaan: jawaban lama yang datang terlambat tidak menimpa stok terbaru.
+let itemsRequestId = 0
+
 async function loadData() {
   loadingItems.value = true
+  const requestId = ++itemsRequestId
   try {
     const [itemsRes, cfgRes] = await Promise.all([
       api.get('/items', { params: { limit: 200 } }),
       api.get('/public-config'),
     ])
-    items.value = itemsRes.data.data || []
+    if (requestId === itemsRequestId) items.value = itemsRes.data.data || []
     publicConfig.value = cfgRes.data.data || {}
   } catch (err) {
     toast.error(err.friendlyMessage || 'Gagal memuat data portal.')
   } finally {
     loadingItems.value = false
   }
-  if (trackedPhone.value) await loadTracking(trackedPhone.value)
 }
 
-async function loadTracking(phone) {
+// Segarkan stok diam-diam: tanpa skeleton, filter/scroll/formulir yang terbuka tidak berubah.
+async function refreshItems() {
+  const requestId = ++itemsRequestId
+  try {
+    const { data } = await api.get('/items', { params: { limit: 200 } })
+    if (requestId === itemsRequestId) items.value = data.data || []
+  } catch {
+    // Gagal sesekali tidak perlu mengganggu warga; dicoba lagi pada putaran berikutnya.
+  }
+}
+
+const STOCK_REFRESH_MS = 15000
+let stockTimer = null
+
+function stopStockRefresh() {
+  clearInterval(stockTimer)
+  stockTimer = null
+}
+
+function startStockRefresh() {
+  stopStockRefresh()
+  stockTimer = setInterval(refreshLiveData, STOCK_REFRESH_MS)
+}
+
+function onVisibilityChange() {
+  if (document.hidden) {
+    stopStockRefresh()
+  } else {
+    refreshLiveData()
+    startStockRefresh()
+  }
+}
+
+// Stok barang + daftar Cek Status (jika warga sedang memantau sebuah nomor HP).
+function refreshLiveData() {
+  refreshItems()
+  // Jangan menyela pencarian nomor yang sedang dimuat.
+  if (trackedPhone.value && !loadingBorrowings.value) loadTracking(trackedPhone.value, { silent: true })
+}
+
+// Setelah mengajukan pengembalian, tampilkan status terbaru untuk nomor HP tersebut.
+function onReturnSubmitted(phone) {
+  refreshItems()
+  if (!phone) return
+  trackingPhone.value = phone
+  loadTracking(phone, { silent: phone === trackedPhone.value })
+}
+
+// silent: perbarui daftar tanpa skeleton dan tanpa pesan galat (dipakai penyegaran otomatis).
+let trackingRequestId = 0
+
+async function loadTracking(phone, { silent = false } = {}) {
   const digits = String(phone || '').replace(/\D/g, '')
   if (digits.length < 9) {
     trackingError.value = 'Masukkan nomor HP/WhatsApp yang dipakai saat mengajukan.'
     return
   }
-  trackingError.value = ''
-  loadingBorrowings.value = true
+  const requestId = ++trackingRequestId
+  if (!silent) {
+    trackingError.value = ''
+    loadingBorrowings.value = true
+  }
   try {
     const { data } = await api.get('/borrowings', { params: { phone, limit: 100 } })
+    if (requestId !== trackingRequestId) return
     borrowings.value = data.data || []
     trackedPhone.value = phone
   } catch (err) {
+    if (silent || requestId !== trackingRequestId) return
     borrowings.value = []
     trackingError.value = err.friendlyMessage || 'Gagal memuat status pengajuan.'
   } finally {
-    loadingBorrowings.value = false
+    if (requestId === trackingRequestId) loadingBorrowings.value = false
   }
 }
 
@@ -136,18 +194,30 @@ function onBorrowSubmitted(created) {
   if (created?.borrower_phone) {
     trackingPhone.value = created.borrower_phone
     trackedPhone.value = created.borrower_phone
+    loadTracking(created.borrower_phone)
   }
-  loadData()
+  refreshItems()
 }
 
 function resetTracking() {
+  trackingRequestId += 1
+  loadingBorrowings.value = false
   trackingPhone.value = ''
   trackedPhone.value = ''
   borrowings.value = []
   trackingError.value = ''
 }
 
-onMounted(loadData)
+onMounted(() => {
+  loadData()
+  if (!document.hidden) startStockRefresh()
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
+
+onBeforeUnmount(() => {
+  stopStockRefresh()
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+})
 
 function openBorrowModal(item = null) {
   selectedItemForBorrow.value = item
@@ -180,31 +250,22 @@ const howToSteps = [
   { title: 'Tunggu persetujuan', text: 'Pantau lewat Cek Status di bawah.' },
 ]
 
-const developers = [
-  'Sheren Aulia Azahra',
-  'Kevin Aldrik Jonathan Tandjongga',
-  'Anggel Agustina Gultom',
-]
-
-function initials(name) {
-  return name
-    .split(' ')
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
-}
-
 function scrollToKatalog() {
   mobileMenuOpen.value = false
   document.getElementById('katalog')?.scrollIntoView({ behavior: 'smooth' })
 }
 
+function stockLabel(item) {
+  if (item.stock <= 0) return 'Habis / sedang dipinjam'
+  const borrowed = item.borrowed_quantity || 0
+  if (borrowed > 0) return `Tersedia ${item.stock} dari ${item.stock + borrowed} unit`
+  return `Tersedia ${item.stock} unit`
+}
+
 function itemActionLabel(item) {
   if (item.stock <= 0) return 'Stok Sedang Habis'
   if (item.service_mode === 'rent') return 'Sewa Barang'
-  if (item.service_mode === 'borrow') return 'Pinjam Gratis'
-  return 'Pinjam / Sewa'
+  return 'Pinjam Gratis'
 }
 
 function canRequestReturn(b) {
@@ -495,7 +556,8 @@ function canRequestReturn(b) {
           <article
             v-for="item in filteredItems"
             :key="item.id"
-            class="group flex w-full flex-col sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)] 2xl:w-[calc((100%-4.5rem)/4)] overflow-hidden rounded-3xl bg-white p-3 shadow-sm transition hover:-translate-y-1 hover:shadow-soft"
+            class="group flex w-full flex-col sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)] 2xl:w-[calc((100%-4.5rem)/4)] overflow-hidden rounded-3xl p-3 shadow-sm transition"
+            :class="item.stock > 0 ? 'bg-white hover:-translate-y-1 hover:shadow-soft' : 'bg-white/75'"
           >
             <div class="relative h-48 overflow-hidden rounded-2xl bg-sage-50">
               <img
@@ -503,15 +565,16 @@ function canRequestReturn(b) {
                 :src="itemImage(item)"
                 :alt="item.name"
                 :title="itemImageCredit(item) ? `Foto: ${itemImageCredit(item)}` : undefined"
-                class="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                class="h-full w-full object-cover transition duration-500"
+                :class="item.stock > 0 ? 'group-hover:scale-105' : 'opacity-60 grayscale'"
               />
               <div v-else class="flex h-full w-full items-center justify-center text-emerald-200">
                 <Package class="h-14 w-14" />
               </div>
 
               <div class="absolute left-3 top-3">
-                <StatusBadge :variant="item.stock > 0 ? 'success' : 'danger'">
-                  {{ item.stock > 0 ? `Tersedia ${item.stock} unit` : 'Stok Habis' }}
+                <StatusBadge :variant="item.stock > 0 ? 'success' : 'neutral'">
+                  {{ stockLabel(item) }}
                 </StatusBadge>
               </div>
             </div>
@@ -588,6 +651,7 @@ function canRequestReturn(b) {
             <option value="borrowed">Sedang Dipinjam</option>
             <option value="returned">Selesai Dikembalikan</option>
             <option value="rejected">Ditolak</option>
+            <option value="cancelled">Dibatalkan</option>
           </select>
           <div class="flex gap-2">
             <BaseButton size="sm" variant="outline" @click="loadTracking(trackedPhone)">Muat Ulang</BaseButton>
@@ -639,6 +703,10 @@ function canRequestReturn(b) {
               Jadwal: {{ formatDate(b.borrow_date || b.requested_borrow_date) }} s.d. {{ formatDate(b.expected_return) }}
             </p>
 
+            <p v-if="b.status === 'cancelled'" class="text-xs text-slate-500">
+              Dibatalkan otomatis karena belum sempat diproses admin. Silakan ajukan lagi jika masih perlu.
+            </p>
+
             <p v-if="b.borrow_type === 'penyewaan'" class="text-xs font-medium text-emerald-700">
               Biaya sewa: {{ formatCurrency(b.rental_total_price) }}
             </p>
@@ -656,40 +724,13 @@ function canRequestReturn(b) {
     </section>
 
     <!-- ================= FOOTER ================= -->
-    <footer class="bg-emerald-900 text-emerald-50">
-      <div class="mx-auto grid max-w-6xl gap-10 px-5 py-12 md:grid-cols-2 2xl:max-w-7xl">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Dikembangkan oleh</p>
-          <ul class="mt-4 space-y-2.5">
-            <li v-for="name in developers" :key="name" class="flex items-center gap-3">
-              <span
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-xs font-bold text-white"
-              >
-                {{ initials(name) }}
-              </span>
-              <span class="text-sm font-semibold">{{ name }}</span>
-            </li>
-          </ul>
-        </div>
-
-        <div>
-          <p class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Afiliasi</p>
-          <div class="mt-4 flex flex-wrap items-center gap-4">
-            <div class="flex h-20 items-center rounded-2xl bg-white px-5 shadow-sm">
-              <img src="/images/logo-telkom-university.webp" alt="Telkom University" class="h-12 w-auto" />
-            </div>
-            <div class="flex h-20 items-center rounded-2xl bg-white px-5 shadow-sm">
-              <img src="/images/logo-adaptive-network-lab.png" alt="Adaptive Network Laboratory" class="h-12 w-auto" />
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="border-t border-emerald-800 py-4 text-center text-xs text-emerald-200/70">
-        © {{ new Date().getFullYear() }} Desa Campaka Mulya · Telkom University
-        <p v-if="photoCredits.length" class="mt-1 px-5 text-[11px] text-emerald-200/50">
-          Foto contoh barang: {{ photoCredits.join(', ') }}
-        </p>
-      </div>
+    <!-- Nama tim & logo afiliasi dipindah ke halaman login (kartu "Powered by"). -->
+    <footer class="bg-emerald-900 py-6 text-center text-xs text-emerald-200/80">
+      <p>© {{ new Date().getFullYear() }} Desa Campaka Mulya</p>
+      <!-- Wajib untuk foto contoh berlisensi CC BY; hilang otomatis jika semua barang punya foto sendiri. -->
+      <p v-if="photoCredits.length" class="mt-1 px-5 text-[11px] text-emerald-200/50">
+        Foto contoh barang: {{ photoCredits.join(', ') }}
+      </p>
     </footer>
 
     <BorrowRequestModal
@@ -707,7 +748,7 @@ function canRequestReturn(b) {
       :verify-phone="trackedPhone"
       :items="items"
       @close="returnModalOpen = false"
-      @submitted="loadData"
+      @submitted="onReturnSubmitted"
     />
   </div>
 </template>

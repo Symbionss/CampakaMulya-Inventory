@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"inventory-campakamulya/backend/internal/middleware"
 	"inventory-campakamulya/backend/internal/repository"
 	"inventory-campakamulya/backend/internal/service"
 	"inventory-campakamulya/backend/pkg/apperror"
@@ -80,13 +81,19 @@ func (h *ItemHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ItemHandler) Create(w http.ResponseWriter, r *http.Request) {
+	claims, ok := middleware.GetAuthClaims(r.Context())
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "UNAUTHORIZED", "Sesi login tidak valid.")
+		return
+	}
+
 	input, err := h.parseItemInput(w, r)
 	if err != nil {
 		handleError(w, err)
 		return
 	}
 
-	created, err := h.itemService.Create(r.Context(), input)
+	created, err := h.itemService.Create(r.Context(), input, claims.UserID, claims.FullName)
 	if err != nil {
 		handleError(w, err)
 		return

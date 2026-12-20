@@ -28,6 +28,8 @@ const emit = defineEmits(['close', 'submitted'])
 const toast = useToastStore()
 
 const submitting = ref(false)
+// Terisi jika nomor HP + barang tidak cocok dengan peminjaman aktif mana pun.
+const matchProblem = ref(null)
 const photoFile = ref(null)
 const photoPreviewUrl = ref('')
 
@@ -46,18 +48,38 @@ watch(
   () => props.open,
   (isOpen) => {
     if (!isOpen) return
+    matchProblem.value = null
     photoFile.value = null
     photoPreviewUrl.value = ''
     form.value = {
       item_id: props.items[0] ? String(props.items[0].id) : '',
       borrow_type: props.borrowing?.borrow_type || 'peminjaman',
       returner_name: props.borrowing?.borrower_name || '',
-      returner_phone: props.borrowing ? props.verifyPhone : '',
+      returner_phone: props.verifyPhone,
       condition_on_return: 'Baik',
       return_notes: '',
     }
   }
 )
+
+watch(
+  () => [form.value.item_id, form.value.returner_phone],
+  () => {
+    matchProblem.value = null
+  }
+)
+
+// Cari peminjaman aktif milik nomor HP ini supaya status di Cek Status ikut berubah.
+async function findActiveBorrowing(phone, itemId) {
+  if (phone.replace(/\D/g, '').length < 9) return { borrowing: null, alreadyRequested: false }
+  const { data } = await api.get('/borrowings', { params: { phone, limit: 100 } })
+  const active = (data.data || []).filter(
+    (b) => String(b.item_id) === String(itemId) && ['borrowed', 'approved'].includes(b.status),
+  )
+  // Daftar dari server terbaru dulu; yang paling lama dipinjam dikembalikan lebih dulu.
+  const returnable = active.filter((b) => !['pending', 'verified'].includes(b.return_request_status))
+  return { borrowing: returnable.at(-1) || null, alreadyRequested: active.length > 0 }
+}
 
 function handlePhotoChange(e) {
   const file = e.target.files?.[0]
@@ -66,7 +88,7 @@ function handlePhotoChange(e) {
   photoPreviewUrl.value = URL.createObjectURL(file)
 }
 
-async function handleSubmit() {
+async function handleSubmit({ allowUnlinked = false } = {}) {
   if (!isLinkedBorrowing.value) {
     if (!form.value.item_id) {
       toast.error('Silakan pilih barang yang akan dikembalikan.')
@@ -80,6 +102,17 @@ async function handleSubmit() {
 
   submitting.value = true
   try {
+    const phone = isLinkedBorrowing.value ? props.verifyPhone : form.value.returner_phone.trim()
+    let target = props.borrowing
+    if (!target && !allowUnlinked) {
+      const match = await findActiveBorrowing(phone, form.value.item_id)
+      if (!match.borrowing) {
+        matchProblem.value = match.alreadyRequested ? 'already-requested' : 'not-found'
+        return
+      }
+      target = match.borrowing
+    }
+
     const fd = new FormData()
     fd.append('condition_on_return', form.value.condition_on_return)
     fd.append('return_notes', form.value.return_notes.trim())
@@ -87,19 +120,19 @@ async function handleSubmit() {
       fd.append('return_photo', photoFile.value)
     }
 
-    if (isLinkedBorrowing.value) {
-      fd.append('borrower_phone', props.verifyPhone)
-      await api.post(`/borrowings/${props.borrowing.id}/request-return`, fd)
+    if (target) {
+      fd.append('borrower_phone', phone)
+      await api.post(`/borrowings/${target.id}/request-return`, fd)
     } else {
       fd.append('item_id', form.value.item_id)
       fd.append('borrow_type', form.value.borrow_type)
       fd.append('returner_name', form.value.returner_name.trim())
-      fd.append('returner_phone', form.value.returner_phone.trim())
+      fd.append('returner_phone', phone)
       await api.post('/returns-public', fd)
     }
 
     toast.success('Pengajuan pengembalian berhasil dikirim. Petugas akan memverifikasi barang Anda.')
-    emit('submitted')
+    emit('submitted', target ? phone : '')
     emit('close')
   } catch (err) {
     toast.error(err.friendlyMessage || 'Gagal mengirim pengajuan pengembalian.')
@@ -117,7 +150,7 @@ async function handleSubmit() {
     max-width="max-w-lg"
     @close="emit('close')"
   >
-    <form class="space-y-4" @submit.prevent="handleSubmit">
+    <form class="space-y-4" @submit.prevent="handleSubmit()">
       <div v-if="isLinkedBorrowing" class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
         <p class="font-semibold text-slate-900">{{ borrowing.item_name }}</p>
         <p class="mt-0.5 text-xs text-slate-600">
@@ -200,6 +233,30 @@ async function handleSubmit() {
           alt="Preview kondisi barang"
           class="mt-3 h-36 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain"
         />
+      </div>
+
+      <div
+        v-if="matchProblem"
+        role="alert"
+        class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+      >
+        <p v-if="matchProblem === 'already-requested'">
+          Pengembalian barang ini sudah diajukan dan sedang menunggu dicek admin.
+        </p>
+        <template v-else>
+          <p>
+            Tidak ada peminjaman aktif untuk barang ini dengan nomor HP tersebut. Periksa lagi barangnya dan
+            pakai nomor HP yang sama seperti saat mengajukan.
+          </p>
+          <button
+            type="button"
+            class="mt-1.5 font-semibold underline disabled:opacity-55"
+            :disabled="submitting"
+            @click="handleSubmit({ allowUnlinked: true })"
+          >
+            Saya meminjam tanpa lewat web, tetap kirim
+          </button>
+        </template>
       </div>
 
       <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">

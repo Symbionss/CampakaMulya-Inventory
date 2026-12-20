@@ -248,7 +248,7 @@ test('alur lengkap pinjam/sewa, approve admin, pengembalian, verifikasi stok & r
 
   // 2. Warga mengajukan sewa barang lewat formulir bertahap
   await page.getByRole('button', { name: 'Sewa Barang' }).first().click()
-  await expect(page.getByText('Formulir Pinjam / Sewa Barang')).toBeVisible()
+  await expect(page.getByText('Formulir Sewa Barang')).toBeVisible()
 
   // Langkah 1 -> 2
   await page.getByRole('button', { name: 'Lanjut' }).click()
@@ -271,7 +271,7 @@ test('alur lengkap pinjam/sewa, approve admin, pengembalian, verifikasi stok & r
   // 3. Admin login & menyetujui pengajuan
   await page.goto('/login')
   await page.getByLabel('Username').fill('admin')
-  await page.getByLabel('Password').fill('admin123')
+  await page.getByLabel('Password', { exact: true }).fill('admin123')
   await page.getByRole('button', { name: 'Masuk ke Panel Admin' }).click()
   await expect(page).toHaveURL(/\/admin$/)
 
@@ -302,4 +302,82 @@ test('alur lengkap pinjam/sewa, approve admin, pengembalian, verifikasi stok & r
 
   await page.goto('/')
   await expect(page.getByText('Tersedia 4 unit')).toBeVisible()
+})
+
+test('pengembalian lewat menu ditautkan ke peminjaman & status berubah otomatis', async ({ page }) => {
+  const item = { id: 5, name: 'Proyektor LCD', code: 'INV-CMG-005', category: 'Elektronik', stock: 1, borrowed_quantity: 1, price: 0, service_mode: 'borrow' }
+  const borrowing = {
+    id: 4, borrow_type: 'peminjaman', item_id: 5, item_name: item.name, borrower_name: 'Budi Santoso',
+    borrower_phone: '0812*****890', quantity: 1, status: 'borrowed', return_request_status: 'none',
+  }
+  let unlinkedReturns = 0
+  await page.clock.install()
+  await page.route('**/api/**', (route) => {
+    const url = new URL(route.request().url())
+    const ok = (data) => route.fulfill({ json: { success: true, data } })
+    if (url.pathname === '/api/items') return ok([item])
+    if (url.pathname === '/api/public-config') return ok({})
+    if (url.pathname === '/api/borrowings') return ok(url.searchParams.get('phone') === '081234567890' ? [borrowing] : [])
+    if (url.pathname === '/api/borrowings/4/request-return') {
+      borrowing.return_request_status = 'pending'
+      return ok(borrowing)
+    }
+    if (url.pathname === '/api/returns-public') unlinkedReturns += 1
+    return ok({})
+  })
+
+  await page.goto('/')
+  await expect(page.getByText('Tersedia 1 dari 2 unit')).toBeVisible()
+
+  const menu = page.getByRole('button', { name: 'Buka menu' })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('button', { name: 'Pengembalian', exact: true }).click()
+  await page.getByPlaceholder('Contoh: Budi Santoso').fill('Budi Santoso')
+
+  // Nomor HP salah ketik: diberi tahu, tidak terkirim sebagai pengembalian tanpa tautan.
+  await page.getByPlaceholder('Contoh: 081234567890').fill('0081234567890')
+  await page.getByRole('button', { name: 'Kirim Pengajuan Pengembalian' }).click()
+  await expect(page.getByText('Tidak ada peminjaman aktif untuk barang ini')).toBeVisible()
+  expect(unlinkedReturns).toBe(0)
+
+  await page.getByPlaceholder('Contoh: 081234567890').fill('081234567890')
+  await page.getByRole('button', { name: 'Kirim Pengajuan Pengembalian' }).click()
+  const statusSection = page.locator('#cek-status')
+  await expect(statusSection.getByText('Menunggu Cek Admin')).toBeVisible()
+  await expect(statusSection.getByRole('button', { name: 'Ajukan Pengembalian' })).toHaveCount(0)
+  expect(unlinkedReturns).toBe(0)
+
+  // Admin memverifikasi: stok dan status berubah tanpa memuat ulang halaman.
+  Object.assign(borrowing, { status: 'returned', return_request_status: 'verified' })
+  Object.assign(item, { stock: 2, borrowed_quantity: 0 })
+  await page.clock.runFor(16000)
+  await expect(page.getByText('Tersedia 2 unit')).toBeVisible()
+  await expect(statusSection.locator('span').filter({ hasText: 'Selesai Dikembalikan' })).toBeVisible()
+})
+
+test('admin diperingatkan saat pengembalian mandiri cocok dengan peminjaman aktif', async ({ page }) => {
+  const borrowing = {
+    id: 4, borrow_type: 'peminjaman', item_id: 5, item_name: 'Proyektor LCD', borrower_name: 'Budi Santoso',
+    borrower_phone: '081234567890', quantity: 1, status: 'borrowed', return_request_status: 'none',
+  }
+  const publicReturn = {
+    id: 1, type: 'standalone', borrowing_id: null, item_id: 5, item_name: 'Proyektor LCD', returner_name: 'Budi Santoso',
+    returner_phone: '+62 812-3456-7890', condition_on_return: 'Baik', status: 'pending',
+  }
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname
+    const ok = (data) => route.fulfill({ json: { success: true, data } })
+    if (path === '/api/auth/login') return ok({ token: MOCK_JWT, user: MOCK_ADMIN })
+    if (path === '/api/auth/me') return ok(MOCK_ADMIN)
+    if (path === '/api/borrowings') return ok([borrowing])
+    if (path === '/api/returns-public') return ok([publicReturn])
+    return ok({})
+  })
+
+  await page.goto('/login?redirect=/admin/borrowings')
+  await page.getByLabel('Username').fill('admin')
+  await page.getByLabel('Password', { exact: true }).fill('admin123')
+  await page.getByRole('button', { name: 'Masuk ke Panel Admin' }).click()
+  await page.getByRole('button', { name: /Pengembalian Publik/ }).click()
+  await expect(page.getByText('Cocok dengan peminjaman aktif #4')).toBeVisible()
 })

@@ -47,9 +47,14 @@ func main() {
 	// Services
 	waService := service.NewWhatsAppService()
 	authService := service.NewAuthService(pool, userRepo, cfg.JWTSecret, cfg.JWTExpiryHours)
-	itemService := service.NewItemService(pool, itemRepo, cfg.UploadDir)
+	itemService := service.NewItemService(pool, itemRepo, txRepo, cfg.UploadDir)
 	txService := service.NewTransactionService(pool, txRepo, itemRepo)
 	borrowingService := service.NewBorrowingService(pool, borrowingRepo, itemRepo, txRepo, returnRepo, configRepo, waService)
+	borrowingService.SetPolicy(service.BorrowingPolicy{
+		PendingExpiryDays:  cfg.PendingExpiryDays,
+		MaxPendingPerPhone: cfg.MaxPendingPerPhone,
+		MaxDailyPerPhone:   cfg.MaxDailyPerPhone,
+	})
 	returnService := service.NewReturnService(pool, returnRepo, borrowingRepo, itemRepo, txRepo)
 	configService := service.NewConfigService(pool, configRepo, cfg.UploadDir)
 	dashboardService := service.NewDashboardService(pool, dashboardRepo)
@@ -76,6 +81,10 @@ func main() {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+
+	workerCtx, stopWorker := context.WithCancel(ctx)
+	defer stopWorker()
+	go borrowingService.RunExpiryWorker(workerCtx)
 
 	errCh := make(chan error, 1)
 	go func() {

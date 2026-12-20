@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { Check, X, RotateCcw, EyeOff, Image as ImageIcon, Search } from 'lucide-vue-next'
+import { AlertTriangle, Check, X, RotateCcw, EyeOff, Image as ImageIcon, Search } from 'lucide-vue-next'
 import api from '@/services/api'
 import { useToastStore } from '@/stores/toast'
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -65,6 +65,29 @@ const filteredReturns = computed(() => {
     return matchSearch && matchStatus
   })
 })
+
+function normalizePhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '')
+  if (digits.startsWith('62')) return `0${digits.slice(2)}`
+  return digits.startsWith('8') ? `0${digits}` : digits
+}
+
+// Peringatan untuk pengembalian yang tidak tersambung ke pengajuan mana pun. Nama ikut
+// dicocokkan karena nomor HP bisa salah ketik.
+function unlinkedReturnWarning(pr) {
+  if (pr.borrowing_id || pr.status !== 'pending') return ''
+  const name = (pr.returner_name || '').trim().toLowerCase()
+  const active = borrowings.value.find(
+    (b) =>
+      b.item_id === pr.item_id &&
+      ['approved', 'borrowed'].includes(b.status) &&
+      (normalizePhone(b.borrower_phone) === normalizePhone(pr.returner_phone) ||
+        b.borrower_name.trim().toLowerCase() === name),
+  )
+  return active
+    ? `Cocok dengan peminjaman aktif #${active.id}. Tolak yang ini, lalu verifikasi lewat pengajuan #${active.id}.`
+    : 'Tidak tersambung ke peminjaman mana pun. Pastikan barangnya belum pernah dikembalikan.'
+}
 
 async function loadData() {
   loading.value = true
@@ -227,6 +250,7 @@ function openPreview(title, url) {
             <option value="borrowed">Sedang Dipinjam</option>
             <option value="returned">Selesai</option>
             <option value="rejected">Ditolak</option>
+            <option value="cancelled">Dibatalkan</option>
           </template>
           <template v-else>
             <option value="pending">Menunggu Verifikasi</option>
@@ -283,7 +307,7 @@ function openPreview(title, url) {
               <p class="text-xs text-slate-500">
                 Diajukan: {{ formatDateTime(b.submitted_at) }} • Jadwal: {{ formatDate(b.borrow_date || b.requested_borrow_date) }} s.d. {{ formatDate(b.expected_return) }}
               </p>
-              <p v-if="b.notes" class="text-xs text-slate-600">Catatan: {{ b.notes }}</p>
+              <p v-if="b.notes" class="whitespace-pre-line text-xs text-slate-600">Catatan: {{ b.notes }}</p>
               <p v-if="b.borrow_type === 'penyewaan'" class="text-xs font-semibold text-emerald-700">
                 Total Sewa: {{ formatCurrency(b.rental_total_price) }} (Pembayaran: {{ b.payment_status }})
               </p>
@@ -376,6 +400,13 @@ function openPreview(title, url) {
               </p>
               <p class="text-xs text-slate-500">Dikirim: {{ formatDateTime(pr.submitted_at) }}</p>
               <p v-if="pr.return_notes" class="text-xs text-slate-600">Catatan: {{ pr.return_notes }}</p>
+              <p
+                v-if="unlinkedReturnWarning(pr)"
+                class="flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"
+              >
+                <AlertTriangle class="mt-px h-3.5 w-3.5 shrink-0" />
+                <span>{{ unlinkedReturnWarning(pr) }}</span>
+              </p>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
